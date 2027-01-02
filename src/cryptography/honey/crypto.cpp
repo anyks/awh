@@ -104,7 +104,7 @@ namespace awh {
 		 */
 		Params::Params() noexcept : lanes(0x04), memory(0x10000), passes(0x03) {}
 		/**
-		 * @brief Конструктор структуры "Params"
+		 * @brief Конструктор структуры Параметры вывода ключа из пароля
 		 *
 		 * @param memory память в кибибайтах
 		 * @param passes число проходов

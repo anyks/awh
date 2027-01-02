@@ -2486,7 +2486,7 @@ const awh::proto::http::provider_t * awh::server::Web::Front::request(const uint
 	return (((current != nullptr) && current->headersDone) ? current->request.get() : nullptr);
 }
 /**
- * @brief Конструктор класса "Front"
+ * @brief Конструктор класса сервера для работы с протоколом WebSocket
  *
  * @param server фасад сервера WEB
  * @param eid    идентификатор события соединения
@@ -2495,7 +2495,7 @@ const awh::proto::http::provider_t * awh::server::Web::Front::request(const uint
 awh::server::Web::Front::Front(web_t & server, const event::id_t eid) noexcept :
  _server(server), _eid(eid) {}
 /**
- * @brief Деструктор класса "Front"
+ * @brief Деструктор класса сервера для работы с протоколом WebSocket
  *
  */
 awh::server::Web::Front::~Front() noexcept = default;

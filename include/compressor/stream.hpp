@@ -442,7 +442,7 @@ namespace awh {
 				explicit Stream() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Stream"
+				 * @brief Конструктор класса потоковой (streaming) компрессии/декомпрессии данных
 				 *
 				 * @details Параметры проверяются здесь же, а не одними лишь установщиками
 				 *          класса Block: конструктор открыт наружу. Размер скользящего окна вне
@@ -455,7 +455,7 @@ namespace awh {
 				 * @param params параметры инициализации
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Stream"
+				 * @brief Constructor of the class
 				 *
 				 * @details The parameters are checked right here rather than by the setters of the Block
 				 *          class alone: the constructor is open outward. A sliding window size outside the
@@ -472,10 +472,10 @@ namespace awh {
 				explicit Stream(const method_t method, const event_t event, const params_t & params) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Stream"
+				 * @brief Деструктор класса потоковой (streaming) компрессии/декомпрессии данных
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Stream"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

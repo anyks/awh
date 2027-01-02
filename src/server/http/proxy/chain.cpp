@@ -580,7 +580,7 @@ void awh::server::HttpProxy::runChain(const event::id_t eid, peer_t & peer, cons
 	}
 }
 /**
- * @brief Конструктор класса "Chain"
+ * @brief Конструктор класса цепочки звеньев проксирования HTTP-запроса
  *
  * @param hops звенья цепочки после первого в порядке прохождения
  * @param host имя узла конечной цели запроса
@@ -591,7 +591,7 @@ awh::server::HttpProxy::Chain::Chain(const vector <upstream_t> & hops, const str
  _started(false), _finished(false), _index(0), _originPort(port),
  _rx{""}, _error{""}, _originHost{host}, _hops(hops) {}
  /**
- * @brief Деструктор класса "Chain"
+ * @brief Деструктор класса цепочки звеньев проксирования HTTP-запроса
  *
  */
 awh::server::HttpProxy::Chain::~Chain() noexcept = default;

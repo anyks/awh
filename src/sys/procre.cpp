@@ -278,19 +278,19 @@ using namespace std;
 #endif
 
 /**
- * @brief Конструктор структуры "Ports"
+ * @brief Конструктор структуры портов
  *
  */
 awh::Process_Resolver::Ports::Ports() noexcept : src(0), dst(0) {}
 
 /**
- * @brief Конструктор структуры "Addresses"
+ * @brief Конструктор структуры IP-адресов процесса
  *
  */
 awh::Process_Resolver::Addresses::Addresses() noexcept : src(nullptr), dst(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Info"
+ * @brief Конструктор структуры информационных метаданных процесса
  *
  */
 awh::Process_Resolver::Info::Info() noexcept :
@@ -2247,12 +2247,12 @@ void awh::Process_Resolver::on(function <void (const pid_t, const info_t &)> cal
 	this->_callback = ::move(callback);
 }
 /**
- * @brief Конструктор класса "Process_Resolver"
+ * @brief Конструктор класса работы с резольвером процессов
  *
  */
 awh::Process_Resolver::Process_Resolver() noexcept : _callback(nullptr) {}
 /**
- * @brief Деструктор класса "Process_Resolver"
+ * @brief Деструктор класса работы с резольвером процессов
  *
  */
 awh::Process_Resolver::~Process_Resolver() noexcept = default;

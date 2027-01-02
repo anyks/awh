@@ -382,7 +382,7 @@ void awh::client::Web::Http1::read(const uint8_t * buffer, const size_t size) no
 	}
 }
 /**
- * @brief Конструктор класса "Http1"
+ * @brief Конструктор класса протокольного фронта соединения HTTP/1.1
  *
  * @param client фасад клиента WEB
  *
@@ -432,7 +432,7 @@ awh::client::Web::Http1::Http1(web_t & client) noexcept :
 	}));
 }
 /**
- * @brief Деструктор класса "Http1"
+ * @brief Деструктор класса протокольного фронта соединения HTTP/1.1
  *
  */
 awh::client::Web::Http1::~Http1() noexcept = default;

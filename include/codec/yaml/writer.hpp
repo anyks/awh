@@ -239,10 +239,10 @@ namespace awh {
 						malformed_t malformed;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры наастроек записи текста
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -286,7 +286,7 @@ namespace awh {
 						layout_t layout;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Level"
+						 * @brief Конструктор структуры открытого вместилищя записи
 						 *
 						 * @param kind     вид открытого вместилища
 						 * @param layout   построение, каким записывается вместилище
@@ -294,7 +294,7 @@ namespace awh {
 						 * @param attached признак продолжения строки первой записью
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Level"
+						 * @brief Constructor of the structure
 						 *
 						 * @param kind     kind of the opened container
 						 * @param layout   layout by which the container is written
@@ -1535,22 +1535,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор по умолчанию класса записи текста YAML
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Writer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор класса записи текста YAML с заданными параметрами
 					 *
 					 * @param settings настройки записи текста
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the writing of a text
 					 *

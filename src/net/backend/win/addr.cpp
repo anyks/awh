@@ -132,7 +132,7 @@ namespace {
 		 */
 		uint32_t zone;
 		/**
-		 * @brief Конструктор структуры "outward_t"
+		 * @brief Конструктор структуры Срок годности запомненного адреса в миллисекундах
 		 *
 		 */
 		outward_t() noexcept : filled(false), deadline(0), address{}, mac{}, zone(0) {}
@@ -161,7 +161,7 @@ namespace {
 	 */
 	struct muted_state_t : public awh::lock_state_t <MutexType> {
 		/**
-		 * @brief Конструктор структуры "muted_state_t"
+		 * @brief Конструктор структуры состояния блокировок, погашенное при заведении
 		 *
 		 */
 		muted_state_t() noexcept {

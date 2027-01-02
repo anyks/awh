@@ -42,7 +42,7 @@
 using namespace std;
 
 /**
- * @brief Конструктор структуры "Cid"
+ * @brief Конструктор структуры идентификатора соединения (RFC 9000 §5.1)
  *
  */
 awh::proto::quic::Cid::Cid() noexcept : size(0), data{0} {}

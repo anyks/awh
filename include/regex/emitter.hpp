@@ -650,10 +650,10 @@ namespace awh {
 					size_t position;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Fixup"
+					 * @brief Конструктор структуры Отложенный переход, подлежащий разрешению
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Fixup"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1627,10 +1627,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Emitter"
+				 * @brief Конструктор класса порождения машинного кода ARM64
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Emitter"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */

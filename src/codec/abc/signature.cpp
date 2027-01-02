@@ -679,13 +679,13 @@ bool awh::codec::abc::fingerprint(const crypto_t & crypto, const string & name, 
 	return true;
 }
 /**
- * @brief Конструктор класса "Merkle"
+ * @brief Конструктор класса дерева свёрток по кадрам контейнера
  *
  */
 awh::codec::abc::Merkle::Merkle() noexcept : _crypto(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Sign"
+ * @brief Конструктор структуры параметров авторизации подписью HMAC (RFC 9421)
  *
  */
 awh::codec::abc::Sign::Sign() noexcept :

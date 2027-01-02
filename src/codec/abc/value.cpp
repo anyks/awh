@@ -2187,7 +2187,7 @@ bool awh::codec::abc::Value::operator != (const value_t & value) const noexcept 
 	return !((* this) == value);
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор по умолчанию класса ссылки на значение документа
  *
  */
 awh::codec::abc::Value::Value() noexcept :
@@ -2197,7 +2197,7 @@ awh::codec::abc::Value::Value() noexcept :
 	this->_number.natural = 0;
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор класса владеющего значения документа с заданными параметрами
  *
  * @param kind вид узла заводимого значения
  *
@@ -2271,7 +2271,7 @@ awh::codec::abc::Value::Value(const kind_t kind) noexcept :
 	}
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор класса владеющего значения документа с заданными параметрами
  *
  * @param value заводимое логическое значение
  *
@@ -2283,7 +2283,7 @@ awh::codec::abc::Value::Value(const bool value) noexcept :
 	this->_number.flag = value;
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор класса владеющего значения документа с заданными параметрами
  *
  * @param value заводимое целое со знаком
  *
@@ -2295,7 +2295,7 @@ awh::codec::abc::Value::Value(const int64_t value) noexcept :
 	this->_number.integer = value;
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор класса владеющего значения документа с заданными параметрами
  *
  * @param value заводимое целое без знака
  *
@@ -2307,7 +2307,7 @@ awh::codec::abc::Value::Value(const uint64_t value) noexcept :
 	this->_number.natural = value;
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор класса владеющего значения документа с заданными параметрами
  *
  * @param value заводимое дробное число
  *
@@ -2319,7 +2319,7 @@ awh::codec::abc::Value::Value(const double value) noexcept :
 	this->_number.real = value;
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор класса владеющего значения документа с заданными параметрами
  *
  * @param value заводимая строка
  *
@@ -2331,7 +2331,7 @@ awh::codec::abc::Value::Value(const string & value) noexcept :
 	this->_number.natural = 0;
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор класса владеющего значения документа с заданными параметрами
  *
  * @param value заводимая строка
  *
@@ -2347,7 +2347,7 @@ awh::codec::abc::Value::Value(const char * value) noexcept :
 		this->_text.assign(value);
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор класса владеющего значения документа с заданными параметрами
  *
  * @param value переносимое значение дерева документа
  *
@@ -2457,7 +2457,7 @@ awh::codec::abc::value_t & awh::codec::abc::Value::operator = (value_t && value)
 	return (* this);
 }
 /**
- * @brief Деструктор класса "Value"
+ * @brief Деструктор класса владеющего значения документа
  *
  */
 awh::codec::abc::Value::~Value() noexcept {
@@ -2892,7 +2892,7 @@ awh::codec::abc::value_t awh::codec::abc::Builder::finish() noexcept {
 	return result;
 }
 /**
- * @brief Конструктор класса "Builder"
+ * @brief Конструктор класса потоковой сборки владеющего значения ABC
  *
  */
 awh::codec::abc::Builder::Builder() noexcept :

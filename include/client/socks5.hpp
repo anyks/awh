@@ -112,10 +112,10 @@ namespace awh {
 					unique_ptr <net::attr_t> attr;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Endpoint"
+					 * @brief Конструктор структуры конечной точки клиента, работающего через прокси
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Endpoint"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -730,22 +730,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Socks5"
+				 * @brief Конструктор по умолчанию класса Пространство имён клиента
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Socks5"
+				 * @brief Constructor by default
 				 *
 				 * \~
 				 */
 				explicit Socks5() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Socks5"
+				 * @brief Конструктор класса Пространство имён клиента с заданными параметрами
 				 *
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Socks5"
+				 * @brief Constructor with the specified parameters
 				 *
 				 * @param dns DNS resolver object
 				 *
@@ -754,12 +754,12 @@ namespace awh {
 				explicit Socks5(unit::dns_t * dns) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Socks5"
+				 * @brief Конструктор класса Пространство имён клиента с заданными параметрами
 				 *
 				 * @param ctl идентификатор контекста безопасности
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Socks5"
+				 * @brief Constructor with the specified parameters
 				 *
 				 * @param ctl security context identifier
 				 *
@@ -768,13 +768,13 @@ namespace awh {
 				explicit Socks5(const tls::coder::id_t ctl) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Socks5"
+				 * @brief Конструктор класса Пространство имён клиента с заданными параметрами
 				 *
 				 * @param ctl идентификатор контекста безопасности
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Socks5"
+				 * @brief Constructor with the specified parameters
 				 *
 				 * @param ctl security context identifier
 				 * @param dns DNS resolver object
@@ -785,10 +785,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Socks5"
+				 * @brief Деструктор класса Пространство имён клиента
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Socks5"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

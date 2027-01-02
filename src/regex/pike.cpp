@@ -753,14 +753,14 @@ bool awh::regex::Pike::exec(const program_t & program, string_view text, const s
 	return true;
 }
 /**
- * @brief Конструктор класса "Pike"
+ * @brief Конструктор класса исполнения регулярного выражения без возврата
  *
  */
 awh::regex::Pike::Pike() noexcept :
  _start(0), _width(0), _upcoming(0),
  _generation(0), _program(nullptr) {}
 /**
- * @brief Деструктор класса "Pike"
+ * @brief Деструктор класса исполнения регулярного выражения без возврата
  *
  */
 awh::regex::Pike::~Pike() noexcept = default;

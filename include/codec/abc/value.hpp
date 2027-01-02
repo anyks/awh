@@ -201,13 +201,13 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Failure"
+						 * @brief Конструктор структуры Отказ последней работы над значением
 						 *
 						 * @param error    код отказа
 						 * @param location место отказа
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Failure"
+						 * @brief Constructor of the structure
 						 *
 						 * @param error    failure code
 						 * @param location point of failure
@@ -1756,22 +1756,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор по умолчанию класса владеющего значения документа
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Value() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса владеющего значения документа с заданными параметрами
 					 *
 					 * @param kind вид узла заводимого значения
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param kind kind of the node of the value being created
 					 *
@@ -1780,12 +1780,12 @@ namespace awh {
 					explicit Value(const kind_t kind) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса владеющего значения документа с заданными параметрами
 					 *
 					 * @param value заводимое логическое значение
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param value logical value being created
 					 *
@@ -1794,12 +1794,12 @@ namespace awh {
 					Value(const bool value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса владеющего значения документа с заданными параметрами
 					 *
 					 * @param value заводимое целое со знаком
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param value integer with a sign being created
 					 *
@@ -1808,12 +1808,12 @@ namespace awh {
 					Value(const int64_t value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса владеющего значения документа с заданными параметрами
 					 *
 					 * @param value заводимое целое без знака
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param value integer without a sign being created
 					 *
@@ -1822,12 +1822,12 @@ namespace awh {
 					Value(const uint64_t value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса владеющего значения документа с заданными параметрами
 					 *
 					 * @param value заводимое дробное число
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param value fractional number being created
 					 *
@@ -1836,12 +1836,12 @@ namespace awh {
 					Value(const double value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса владеющего значения документа с заданными параметрами
 					 *
 					 * @param value заводимая строка
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param value string being created
 					 *
@@ -1850,7 +1850,7 @@ namespace awh {
 					Value(const string & value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса владеющего значения документа с заданными параметрами
 					 *
 					 * @details Конструктор этот необходим: без него `Value("текст")` завёл бы
 					 *          значение логическое, а не строковое. Обращение указателя в логическое
@@ -1860,7 +1860,7 @@ namespace awh {
 					 * @param value заводимая строка
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @details This constructor is necessary: without it `Value("text")` would create
 					 *          a logical value rather than a string one. The conversion of a pointer into a logical
@@ -1917,12 +1917,12 @@ namespace awh {
 					Value(T *) = delete;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса владеющего значения документа с заданными параметрами
 					 *
 					 * @param value переносимое значение дерева документа
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param value value of a tree of a document being transferred
 					 *
@@ -1991,10 +1991,10 @@ namespace awh {
 					Value & operator = (Value && value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Value"
+					 * @brief Деструктор класса владеющего значения документа
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Value"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -2392,10 +2392,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Builder"
+					 * @brief Конструктор класса потоковой сборки владеющего значения ABC
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Builder"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */

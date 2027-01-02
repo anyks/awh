@@ -42,14 +42,14 @@
 using namespace std;
 
 /**
- * @brief Конструктор структуры "Range"
+ * @brief Конструктор структуры диапазона подтверждённых номеров пакетов [low, high]
  *
  */
 awh::Queue::Range::Range() noexcept :
  end(0), begin(0), count(0), offset(0) {}
 
 /**
- * @brief Конструктор структуры "Max"
+ * @brief Конструктор структуры параметров максимальных значений
  *
  */
 awh::Queue::Max::Max() noexcept :
@@ -1207,7 +1207,7 @@ awh::Queue::Queue(const queue_t & queue) noexcept {
 	}
 }
 /**
- * @brief Деструктор класса "Queue"
+ * @brief Деструктор класса бинарной очереди
  *
  */
 awh::Queue::~Queue() noexcept = default;

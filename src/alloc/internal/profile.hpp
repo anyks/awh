@@ -179,10 +179,10 @@ namespace awh {
 					size_t enrolled;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "State"
+					 * @brief Конструктор структуры состояния буфера DATA
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "State"
+					 * @brief Constructor of the structure DATA buffer state
 					 *
 					 * \~
 					 */
@@ -235,10 +235,10 @@ namespace awh {
 					const void * frames[trace_t::DEPTH];
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Record"
+					 * @brief Конструктор структуры Собранное событие разбора
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Record"
+					 * @brief Constructor of the structure collected parsing event
 					 *
 					 * \~
 					 */
@@ -637,10 +637,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Profile"
+				 * @brief Конструктор класса Профиль отпечатка приветствия клиента
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Profile"
+				 * @brief Constructor of the class client greeting fingerprint profile
 				 *
 				 * \~
 				 */

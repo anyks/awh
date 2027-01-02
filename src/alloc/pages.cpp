@@ -39,14 +39,14 @@
 using namespace std;
 
 /**
- * @brief Конструктор структуры "State"
+ * @brief Конструктор структуры состояния буфера DATA
  *
  */
 awh::alloc::Pages::State::State() noexcept :
  used(0), free(0), total(0), purged(0), chunks(0) {}
 
 /**
- * @brief Конструктор структуры "Span"
+ * @brief Конструктор по умолчанию структуры Отрезок в хранилище знаков
  *
  */
 awh::alloc::Pages::Span::Span() noexcept :
@@ -55,14 +55,14 @@ awh::alloc::Pages::Span::Span() noexcept :
  next(nullptr), prev(nullptr), chunk(nullptr), stack(nullptr), base(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Chunk"
+ * @brief Конструктор структуры Снятые сведения о кадре
  *
  */
 awh::alloc::Pages::Chunk::Chunk() noexcept :
  used(0), size(0), served(0), next(nullptr), base(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Registry"
+ * @brief Конструктор структуры реестра страниц распределителя памяти
  *
  */
 awh::alloc::Pages::Registry::Registry() noexcept :
@@ -2228,7 +2228,7 @@ const awh::alloc::Pages::state_t & awh::alloc::Pages::state() const noexcept {
 	return this->_state;
 }
 /**
- * @brief Конструктор класса "Pages"
+ * @brief Конструктор класса страничной кучи
  *
  */
 awh::alloc::Pages::Pages() noexcept :

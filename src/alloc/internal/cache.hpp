@@ -273,10 +273,10 @@ namespace awh {
 					void * free;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "List"
+					 * @brief Конструктор структуры списка свободных блоков одного разряда
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "List"
+					 * @brief Constructor of the structure list of free blocks of one size class
 					 *
 					 * \~
 					 */
@@ -776,10 +776,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Cache"
+				 * @brief Конструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Cache"
+				 * @brief Constructor of the class memory allocator namespace
 				 *
 				 * \~
 				 */
@@ -1329,10 +1329,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Caches"
+				 * @brief Конструктор класса Управляющий кэшами имеет доступ к связи и занятости
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Caches"
+				 * @brief Constructor of the class cache manager with access to linkage and occupancy
 				 *
 				 * \~
 				 */

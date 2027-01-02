@@ -2045,7 +2045,7 @@ bool awh::client::HttpProxy::endpoint(string_view addr, const uint16_t port) noe
 	return false;
 }
 /**
- * @brief Конструктор класса "HttpProxy"
+ * @brief Конструктор по умолчанию класса Пространство имён сервера
  *
  */
 awh::client::HttpProxy::HttpProxy() noexcept :
@@ -2078,7 +2078,7 @@ awh::client::HttpProxy::HttpProxy() noexcept :
 	}));
 }
 /**
- * @brief Конструктор класса "HttpProxy"
+ * @brief Конструктор класса Пространство имён сервера с заданными параметрами
  *
  * @param dns объект DNS-резолвера
  *
@@ -2113,7 +2113,7 @@ awh::client::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept :
 	}));
 }
 /**
- * @brief Конструктор класса "HttpProxy"
+ * @brief Конструктор класса клиента HTTP-прокси с заданными параметрами
  *
  * @param ctl идентификатор контекста безопасности TLS к прокси-серверу
  *
@@ -2148,7 +2148,7 @@ awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl) noexcept :
 	}));
 }
 /**
- * @brief Конструктор класса "HttpProxy"
+ * @brief Конструктор класса клиента HTTP-прокси с заданными параметрами
  *
  * @param ctl идентификатор контекста безопасности TLS к прокси-серверу
  * @param dns объект DNS-резолвера
@@ -2184,7 +2184,7 @@ awh::client::HttpProxy::HttpProxy(const tls::coder::id_t ctl, unit::dns_t * dns)
 	}));
 }
 /**
- * @brief Деструктор класса "HttpProxy"
+ * @brief Деструктор класса Пространство имён сервера
  *
  */
 awh::client::HttpProxy::~HttpProxy() noexcept = default;

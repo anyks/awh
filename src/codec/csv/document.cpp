@@ -2579,13 +2579,13 @@ awh::codec::csv::writer_t::settings_t awh::codec::csv::Document::writing() const
 	return this->_writer.settings();
 }
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор по умолчанию класса дерева документа
  *
  */
 awh::codec::csv::Document::Document() noexcept :
  _opened(false), _encoding(encoding_t::NONE), _error(error_t::NONE) {}
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор класса дерева документа с заданными параметрами
  *
  * @param settings настройки контейнера
  *

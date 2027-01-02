@@ -607,10 +607,10 @@ namespace awh {
 					vector <uint8_t> nonce;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Mapping"
+					 * @brief Конструктор структуры перенаправления порта
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Mapping"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -643,10 +643,10 @@ namespace awh {
 					event::id_t eid;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Exchange"
+					 * @brief Конструктор структуры обмена по одному договору перенаправления
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Exchange"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -686,10 +686,10 @@ namespace awh {
 					uint64_t stamp;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Epoch"
+					 * @brief Конструктор структуры отсчёта времени работы маршрутизатора
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Epoch"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -2171,20 +2171,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Portmap"
+				 * @brief Конструктор класса модуля перенаправления портов
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Portmap"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Portmap() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Portmap"
+				 * @brief Деструктор класса модуля перенаправления портов
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Portmap"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

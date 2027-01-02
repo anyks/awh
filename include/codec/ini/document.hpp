@@ -355,10 +355,10 @@ namespace awh {
 						reader_t::settings_t reader;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры настроек дерева настроек
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -399,10 +399,10 @@ namespace awh {
 						span_t subsection;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Section"
+						 * @brief Конструктор структуры раздела разобранного текста настроек
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Section"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -480,10 +480,10 @@ namespace awh {
 						uint32_t section;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Record"
+						 * @brief Конструктор структуры записи разобранного текста настроек
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Record"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -2235,22 +2235,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор по умолчанию класса дерева настроек
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор класса дерева настроек с заданными параметрами
 					 *
 					 * @param settings настройки дерева настроек
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the settings tree
 					 *
@@ -2259,10 +2259,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Document"
+					 * @brief Деструктор класса дерева настроек
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Document"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

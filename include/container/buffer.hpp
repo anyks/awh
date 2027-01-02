@@ -108,10 +108,10 @@ namespace awh {
 				size_t maxMemory;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Range"
+				 * @brief Конструктор структуры диапазонов записей
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Range"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -318,12 +318,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Iterator"
+					 * @brief Конструктор класса Шаблон типа данных итератора
 					 *
 					 * @param ptr позиция в контейнере
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Iterator"
+					 * @brief Constructor of the class
 					 *
 					 * @param ptr position in the container
 					 *
@@ -530,12 +530,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Const_Iterator"
+					 * @brief Конструктор класса Шаблон типа данных итератора
 					 *
 					 * @param ptr позиция в контейнере
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Const_Iterator"
+					 * @brief Constructor of the class
 					 *
 					 * @param ptr position in the container
 					 *
@@ -722,14 +722,14 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор класса RAII-обёртки для безопасной прямой записи в хвост буфера (zero-copy)
 					 *
 					 * @param buffer   буфер для записи
 					 * @param data     указатель на зарезервированную область
 					 * @param capacity размер зарезервированной области
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor of the class
 					 *
 					 * @param buffer   buffer for writing
 					 * @param data     pointer to the reserved area
@@ -1757,10 +1757,10 @@ namespace awh {
 			Buffer(const Buffer & buffer) noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "Buffer"
+			 * @brief Деструктор класса бинарного смартбуфера
 			 *
 			 * \~english
-			 * @brief Destructor of the class "Buffer"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */
@@ -1830,12 +1830,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "view"
+				 * @brief Конструктор класса Шаблон типа данных обёртки буфера
 				 *
 				 * @param buffer обёртываемый буфер
 				 *
 				 * \~english
-				 * @brief Constructor of the class "view"
+				 * @brief Constructor of the class
 				 *
 				 * @param buffer buffer being wrapped
 				 *
@@ -1940,12 +1940,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "const_view"
+				 * @brief Конструктор класса Шаблон типа данных константной обёртки буфера
 				 *
 				 * @param buffer обёртываемый буфер
 				 *
 				 * \~english
-				 * @brief Constructor of the class "const_view"
+				 * @brief Constructor of the class
 				 *
 				 * @param buffer buffer being wrapped
 				 *

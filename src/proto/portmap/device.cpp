@@ -100,14 +100,14 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Service"
+ * @brief Конструктор структуры службы устройства
  *
  */
 awh::proto::portmap::Device::Service::Service() noexcept :
  id{""}, type{""}, spec{""}, event{""}, control{""} {}
 
 /**
- * @brief Конструктор структуры "Description"
+ * @brief Конструктор структуры описания устройства
  *
  */
 awh::proto::portmap::Device::Description::Description() noexcept :

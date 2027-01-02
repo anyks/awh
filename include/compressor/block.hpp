@@ -256,10 +256,10 @@ namespace awh {
 					deflate_stream_t * decompress;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "BufferDeflate"
+					 * @brief Конструктор структуры буфера контекстов Deflate
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "BufferDeflate"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -281,10 +281,10 @@ namespace awh {
 					atomic_bool decompress;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Takeover"
+					 * @brief Конструктор структуры переиспользования контекста компрессии/декомпрессии
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Takeover"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -310,10 +310,10 @@ namespace awh {
 					atomic_int16_t wbits;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Window"
+					 * @brief Конструктор структуры параметров движка со скользящим окном
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Window"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -345,10 +345,10 @@ namespace awh {
 					atomic_int16_t wbits;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Deflate"
+					 * @brief Конструктор структуры параметров движка Deflate
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Deflate"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -828,20 +828,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Block"
+				 * @brief Конструктор класса блочной (one-shot) компрессии/декомпрессии данных
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Block"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Block() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Block"
+				 * @brief Деструктор класса блочной (one-shot) компрессии/декомпрессии данных
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Block"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

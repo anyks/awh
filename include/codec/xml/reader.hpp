@@ -584,10 +584,10 @@ namespace awh {
 						encoding_t encoding;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры настроек разбора текста разметки
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -664,10 +664,10 @@ namespace awh {
 						string value;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Entity"
+						 * @brief Конструктор структуры объявления сущности внутреннего подмножества описания типа
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Entity"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -733,10 +733,10 @@ namespace awh {
 						string prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Default"
+						 * @brief Конструктор структуры значения атрибута, объявленное по умолчанию
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Default"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -788,10 +788,10 @@ namespace awh {
 						size_t offset;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Survey"
+						 * @brief Конструктор структуры хода поиска конца описания типа документа
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Survey"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -821,10 +821,10 @@ namespace awh {
 						uint32_t index;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Digest"
+						 * @brief Конструктор структуры записи раскладки имени атрибута по свёртке
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Digest"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -880,10 +880,10 @@ namespace awh {
 						string name;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Splice"
+						 * @brief Конструктор структуры области подставленной в текст сущности
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Splice"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -907,10 +907,10 @@ namespace awh {
 						size_t prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Title"
+						 * @brief Конструктор структуры имени в хранилище знаков разбора
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Title"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -942,10 +942,10 @@ namespace awh {
 						uint32_t bindings;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Element"
+						 * @brief Конструктор структуры открытого узла разметки
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Element"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -967,10 +967,10 @@ namespace awh {
 						span_t prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Scope"
+						 * @brief Конструктор структуры связывания префикса с пространством имён в области видимости
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Scope"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1000,10 +1000,10 @@ namespace awh {
 						string_view prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Record"
+						 * @brief Конструктор структуры объявления пространства имён узла до разрешения
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Record"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -2961,22 +2961,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор по умолчанию класса потокового чтения текста разметки
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор класса потокового чтения текста разметки с заданными параметрами
 					 *
 					 * @param settings настройки разбора текста разметки
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a markup text
 					 *
@@ -2985,10 +2985,10 @@ namespace awh {
 					explicit Reader(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Reader"
+					 * @brief Деструктор класса потокового чтения текста разметки
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Reader"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

@@ -325,10 +325,10 @@ namespace awh {
 						uint32_t content;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры Настройки сборки контейнера
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -702,20 +702,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Assembler"
+					 * @brief Конструктор класса сборки контейнера целиком
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Assembler"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Assembler() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Assembler"
+					 * @brief Деструктор класса сборки контейнера целиком
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Assembler"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -1005,20 +1005,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Loader"
+					 * @brief Конструктор класса поточного снятия контейнера
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Loader"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Loader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Loader"
+					 * @brief Деструктор класса поточного снятия контейнера
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Loader"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

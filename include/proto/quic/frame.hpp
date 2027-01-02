@@ -136,10 +136,10 @@ namespace awh {
 					uint64_t high;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Range"
+					 * @brief Конструктор структуры диапазона подтверждённых номеров пакетов [low, high]
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Range"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -169,10 +169,10 @@ namespace awh {
 					vector <range_t> ranges;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Ack"
+					 * @brief Конструктор структуры фрейма ACK (RFC 9000 §19.3), диапазоны декодированы в абсолютные номера
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Ack"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -196,10 +196,10 @@ namespace awh {
 					uint64_t finalSize;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Reset_Stream"
+					 * @brief Конструктор структуры фрейма RESET_STREAM (RFC 9000 §19.4)
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Reset_Stream"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -221,10 +221,10 @@ namespace awh {
 					uint64_t code;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Stop_Sending"
+					 * @brief Конструктор структуры фрейма STOP_SENDING (RFC 9000 §19.5)
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Stop_Sending"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -246,10 +246,10 @@ namespace awh {
 					string_view data;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Crypto"
+					 * @brief Конструктор структуры фрейма CRYPTO (RFC 9000 §19.6)
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Crypto"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -275,10 +275,10 @@ namespace awh {
 					string_view data;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Stream"
+					 * @brief Конструктор структуры фрейма STREAM (RFC 9000 §19.8), поля Offset/Length декодированы
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Stream"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -304,10 +304,10 @@ namespace awh {
 					uint8_t resetToken[RESET_TOKEN_SIZE];
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "New_Connection_Id"
+					 * @brief Конструктор структуры фрейма NEW_CONNECTION_ID (RFC 9000 §19.15)
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "New_Connection_Id"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -333,10 +333,10 @@ namespace awh {
 					string_view reason;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Connection_Close"
+					 * @brief Конструктор структуры фрейма CONNECTION_CLOSE (RFC 9000 §19.19)
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Connection_Close"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */

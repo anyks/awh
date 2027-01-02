@@ -107,10 +107,10 @@ namespace awh {
 					vector <pair <string, string>> trailers;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Stream"
+					 * @brief Конструктор класса состояния одного потока (RFC 9113 §5.1)
 					 *
 					 * \~english
-					 * @brief Конструктор структуры "Stream"
+					 * @brief Constructor of the structure of the state of one stream (RFC 9113 §5.1)
 					 *
 					 * \~
 					 */
@@ -510,10 +510,10 @@ namespace awh {
 				explicit Front(http_proxy_t & owner) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Front"
+				 * @brief Деструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Front"
+				 * @brief Destructor of the class WebSocket protocol server
 				 *
 				 * \~
 				 */

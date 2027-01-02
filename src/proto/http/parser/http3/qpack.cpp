@@ -730,7 +730,7 @@ void awh::proto::http::h3::qpack::DynamicTable::clear() noexcept {
 	this->_dropped = 0;
 }
 /**
- * @brief Конструктор класса "DynamicTable"
+ * @brief Конструктор класса динамической таблицы QPACK с абсолютной индексацией (RFC 9204 §3.2)
  *
  * @param capacity начальная ёмкость таблицы
  *
@@ -740,7 +740,7 @@ awh::proto::http::h3::qpack::DynamicTable::DynamicTable(const uint64_t capacity)
  _capacity(capacity), _inserts(0), _dropped(0), _indexing(false) {}
 
 /**
- * @brief Конструктор структуры "Slice"
+ * @brief Конструктор структуры среза декодированного заголовка
  *
  */
 awh::proto::http::h3::qpack::Decoder::Slice::Slice() noexcept :
@@ -1811,7 +1811,7 @@ void awh::proto::http::h3::qpack::Decoder::clear() noexcept {
 	this->_maxBlocked = h3::proto::QPACK_BLOCKED_STREAMS;
 }
 /**
- * @brief Конструктор класса "Decoder"
+ * @brief Конструктор класса декодера QPACK
  *
  * @param maxCapacity верхняя граница ёмкости динамической таблицы
  * @param maxBlocked  число потоков, которым разрешено ожидать пополнения таблицы
@@ -2679,7 +2679,7 @@ void awh::proto::http::h3::qpack::Encoder::clear() noexcept {
 		item = 0;
 }
 /**
- * @brief Конструктор класса "Encoder"
+ * @brief Конструктор класса кодера QPACK
  *
  * @param maxCapacity верхняя граница ёмкости динамической таблицы
  * @param maxBlocked  число потоков, которым разрешено ожидать пополнения таблицы

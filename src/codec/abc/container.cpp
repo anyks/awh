@@ -70,7 +70,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::abc::Assembler::Settings::Settings() noexcept :
@@ -790,7 +790,7 @@ void awh::codec::abc::Assembler::settings(const settings_t & settings) noexcept 
 		this->_settings.block = 1;
 }
 /**
- * @brief Конструктор класса "Assembler"
+ * @brief Конструктор класса сборки контейнера целиком
  *
  */
 awh::codec::abc::Assembler::Assembler() noexcept :
@@ -1112,7 +1112,7 @@ awh::codec::abc::packer_t & awh::codec::abc::Loader::packer() noexcept {
 	return this->_packer;
 }
 /**
- * @brief Конструктор класса "Loader"
+ * @brief Конструктор класса поточного снятия контейнера
  *
  */
 awh::codec::abc::Loader::Loader() noexcept :

@@ -548,13 +548,13 @@ awh::regex::Assembly::Assembly(Assembly && assembly) noexcept :
 	assembly._executable = false;
 }
 /**
- * @brief Конструктор класса "Assembly"
+ * @brief Конструктор класса исполняемой памяти кодогенерации
  *
  */
 awh::regex::Assembly::Assembly() noexcept :
  _executable(false), _size(0), _length(0), _address(nullptr) {}
 /**
- * @brief Деструктор класса "Assembly"
+ * @brief Деструктор класса исполняемой памяти кодогенерации
  *
  */
 awh::regex::Assembly::~Assembly() noexcept {

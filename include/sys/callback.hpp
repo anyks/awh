@@ -112,10 +112,10 @@ namespace awh {
 			struct Function {
 				/**
 				 * \~russian
-				 * @brief Деструктор структуры "Function"
+				 * @brief Деструктор структуры базовой функции
 				 *
 				 * \~english
-				 * @brief Destructor of the structure "Function"
+				 * @brief Destructor of the structure
 				 *
 				 * \~
 				 */
@@ -157,12 +157,12 @@ namespace awh {
 				std::function <A> fn;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "BasicFunction"
+				 * @brief Конструктор структуры Шаблон базовой функции
 				 *
 				 * @param fn функция обратного вызова для установки
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "BasicFunction"
+				 * @brief Constructor of the structure
 				 *
 				 * @param fn callback function to set
 				 *
@@ -371,12 +371,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Iterator"
+					 * @brief Конструктор класса Итератор как вложенный класс
 					 *
 					 * @param it  итератор для установки
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Iterator"
+					 * @brief Constructor of the class
 					 *
 					 * @param it  iterator to set
 					 *
@@ -3192,10 +3192,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Callback"
+			 * @brief Конструктор класса работы с функциями обратного вызова
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Callback"
+			 * @brief Constructor of the class
 			 *
 			 * \~
 			 */

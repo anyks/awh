@@ -183,20 +183,20 @@ bool awh::codec::ini::Name::operator != (const Name & name) const noexcept {
 	return !this->is(name.section, name.subsection);
 }
 /**
- * @brief Конструктор класса "Name"
+ * @brief Конструктор класса имени раздела текста настроек
  *
  */
 awh::codec::ini::Name::Name() noexcept : section{""}, subsection{""} {}
 
 /**
- * @brief Конструктор структуры "Property"
+ * @brief Конструктор структуры записи атрибута в арене дерева разметки
  *
  */
 awh::codec::ini::Property::Property() noexcept :
  quoted(false), append(false), valueless(false), key{""}, value{""} {}
 
 /**
- * @brief Конструктор структуры "Comment"
+ * @brief Конструктор структуры примечания текста настроек
  *
  */
 awh::codec::ini::Comment::Comment() noexcept :

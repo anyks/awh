@@ -740,10 +740,10 @@ namespace awh {
 					node_id_t first;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Piece"
+					 * @brief Конструктор структуры Литерал, описанный узлами синтаксического дерева
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Piece"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -2451,20 +2451,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Compiler"
+				 * @brief Конструктор класса компиляции регулярного выражения
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Compiler"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Compiler() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Compiler"
+				 * @brief Деструктор класса компиляции регулярного выражения
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Compiler"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

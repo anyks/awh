@@ -77,7 +77,7 @@ namespace routing {
 		// Адрес назначения маршрута
 		uint8_t destination[16];
 		/**
-		 * @brief Конструктор структуры "Entry"
+		 * @brief Конструктор структуры Строка оглавления контейнера
 		 *
 		 */
 		explicit Entry() noexcept :
@@ -386,7 +386,7 @@ namespace routing {
 };
 
 /**
- * @brief Конструктор структуры "Route"
+ * @brief Конструктор структуры маршрута
  *
  */
 awh::eth::gateway::Route::Route() noexcept :

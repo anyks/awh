@@ -1162,22 +1162,22 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Hash"
+			 * @brief Конструктор по умолчанию класса быстрого некриптографического хэширования
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Hash"
+			 * @brief Constructor by default
 			 *
 			 * \~
 			 */
 			explicit Hash() noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Hash"
+			 * @brief Конструктор класса быстрого некриптографического хэширования с заданными параметрами
 			 *
 			 * @param seed начальное значение хэширования
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Hash"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param seed hashing seed value
 			 *
@@ -1186,10 +1186,10 @@ namespace awh {
 			Hash(const uint64_t seed) noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "Hash"
+			 * @brief Деструктор класса быстрого некриптографического хэширования
 			 *
 			 * \~english
-			 * @brief Destructor of the class "Hash"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */

@@ -659,7 +659,7 @@ bool awh::codec::json::escapable(const string & text, const escape_t escape) noe
 }
 
 /**
- * @brief Конструктор структуры "Location"
+ * @brief Конструктор по умолчанию структуры Положение в исходном тексте, общее у всех кодеков рамки
  *
  */
 awh::codec::json::Location::Location() noexcept : depth(0) {}

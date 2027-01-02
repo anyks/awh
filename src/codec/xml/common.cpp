@@ -971,7 +971,7 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <float> (c
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::xml::numeric <double> (const string_view, double &) noexcept;
 
 /**
- * @brief Конструктор структуры "Attribute"
+ * @brief Конструктор структуры атрибута узла разметки
  *
  */
 awh::codec::xml::Attribute::Attribute() noexcept : defaulted(false) {}

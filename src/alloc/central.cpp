@@ -102,14 +102,14 @@ namespace {
 static_assert((awh::alloc::Classes::LIMIT + 1) <= 255, "the digit marker does not fit into a byte");
 
 /**
- * @brief Конструктор структуры "State"
+ * @brief Конструктор структуры состояния буфера DATA
  *
  */
 awh::alloc::Central::State::State() noexcept :
  live(0), cached(0), regions(0) {}
 
 /**
- * @brief Конструктор структуры "List"
+ * @brief Конструктор структуры списка свободных блоков одного разряда
  *
  */
 awh::alloc::Central::List::List() noexcept :
@@ -117,7 +117,7 @@ awh::alloc::Central::List::List() noexcept :
  regions(0), top(nullptr), tail(nullptr), returns(0) {}
 
 /**
- * @brief Конструктор класса "Central"
+ * @brief Конструктор класса центральных списков свободных блоков
  *
  */
 awh::alloc::Central::Central() noexcept :

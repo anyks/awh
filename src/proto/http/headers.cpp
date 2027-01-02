@@ -1340,7 +1340,7 @@ bool awh::proto::http::Headers::Iterator::operator != (const const_iterator_t & 
 	return (this->_it != other._it);
 }
 /**
- * @brief Конструктор класса "Iterator"
+ * @brief Конструктор класса Предварительное объявление константного итератора
  *
  * @param it  итератор для установки
  *
@@ -1458,7 +1458,7 @@ bool awh::proto::http::Headers::Const_Iterator::operator != (const const_iterato
 	return (this->_it != other._it);
 }
 /**
- * @brief Конструктор класса "Const_Iterator"
+ * @brief Конструктор класса Предварительное объявление константного итератора
  *
  * @param it  итератор для установки
  *
@@ -1467,7 +1467,7 @@ awh::proto::http::Headers::Const_Iterator::Const_Iterator(const_iterator it) noe
  _it(it) {}
 
 /**
- * @brief Конструктор структуры "Ident"
+ * @brief Конструктор структуры идентификации сервиса
  *
  */
 awh::proto::http::Headers::Ident::Ident() noexcept :
@@ -1476,7 +1476,7 @@ awh::proto::http::Headers::Ident::Ident() noexcept :
  version{AWH_VERSION} {}
 
 /**
- * @brief Конструктор структуры "Max"
+ * @brief Конструктор структуры параметров максимальных значений
  *
  */
 awh::proto::http::Headers::Max::Max() noexcept :
@@ -4406,7 +4406,7 @@ awh::proto::http::Headers::Headers(const Headers & headers) noexcept :
  _memory(headers._memory), _proto(headers._proto),
  _provider((headers._provider != nullptr) ? headers._provider->clone() : nullptr) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param proto протокол HTTP-запроса/ответа
  *
@@ -4414,7 +4414,7 @@ awh::proto::http::Headers::Headers(const Headers & headers) noexcept :
 awh::proto::http::Headers::Headers(const proto_t proto) noexcept :
  Headers(proto, static_cast <const provider_t *> (nullptr), fields_t {}) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param provider объект провайдера HTTP-запроса/ответа
  *
@@ -4422,7 +4422,7 @@ awh::proto::http::Headers::Headers(const proto_t proto) noexcept :
 awh::proto::http::Headers::Headers(const provider_t * provider) noexcept :
  Headers(proto_t::NONE, provider, fields_t {}) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор перемещения: заводит объект переносом (пространство имён HTTP-протокола)
  *
  * @param provider объект провайдера HTTP-запроса/ответа
  *
@@ -4430,7 +4430,7 @@ awh::proto::http::Headers::Headers(const provider_t * provider) noexcept :
 awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider) noexcept :
  Headers(proto_t::NONE, ::move(provider), fields_t {}) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param headers список заголовков инициализации
  *
@@ -4438,7 +4438,7 @@ awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider) noexcept
 awh::proto::http::Headers::Headers(const fields_t & headers) noexcept :
  Headers(proto_t::NONE, static_cast <const provider_t *> (nullptr), headers) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param headers список заголовков инициализации
  *
@@ -4446,7 +4446,7 @@ awh::proto::http::Headers::Headers(const fields_t & headers) noexcept :
 awh::proto::http::Headers::Headers(const entries_t & headers) noexcept :
  Headers(proto_t::NONE, static_cast <const provider_t *> (nullptr), headers) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param headers список заголовков инициализации
  *
@@ -4454,7 +4454,7 @@ awh::proto::http::Headers::Headers(const entries_t & headers) noexcept :
 awh::proto::http::Headers::Headers(const multimap_t & headers) noexcept :
  Headers(proto_t::NONE, static_cast <const provider_t *> (nullptr), ::convert(headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param headers список заголовков инициализации
  *
@@ -4462,7 +4462,7 @@ awh::proto::http::Headers::Headers(const multimap_t & headers) noexcept :
 awh::proto::http::Headers::Headers(initializer_list <header_t> headers) noexcept :
  Headers(proto_t::NONE, static_cast <const provider_t *> (nullptr), fields_t (headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param proto   протокол HTTP-запроса/ответа
  * @param headers список заголовков инициализации
@@ -4471,7 +4471,7 @@ awh::proto::http::Headers::Headers(initializer_list <header_t> headers) noexcept
 awh::proto::http::Headers::Headers(const proto_t proto, const fields_t & headers) noexcept :
  Headers(proto, static_cast <const provider_t *> (nullptr), headers) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param proto   протокол HTTP-запроса/ответа
  * @param headers список заголовков инициализации
@@ -4480,7 +4480,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, const fields_t & headers
 awh::proto::http::Headers::Headers(const proto_t proto, const entries_t & headers) noexcept :
  Headers(proto, static_cast <const provider_t *> (nullptr), headers) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param proto   протокол HTTP-запроса/ответа
  * @param headers список заголовков инициализации
@@ -4489,7 +4489,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, const entries_t & header
 awh::proto::http::Headers::Headers(const proto_t proto, const multimap_t & headers) noexcept :
  Headers(proto, static_cast <const provider_t *> (nullptr), ::convert(headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param proto   протокол HTTP-запроса/ответа
  * @param headers список заголовков инициализации
@@ -4498,7 +4498,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, const multimap_t & heade
 awh::proto::http::Headers::Headers(const proto_t proto, initializer_list <header_t> headers) noexcept :
  Headers(proto, static_cast <const provider_t *> (nullptr), fields_t (headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param provider объект провайдера HTTP-запроса/ответа
  * @param headers  список заголовков инициализации
@@ -4507,7 +4507,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, initializer_list <header
 awh::proto::http::Headers::Headers(const provider_t * provider, const fields_t & headers) noexcept :
  Headers(proto_t::NONE, provider, headers) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param provider объект провайдера HTTP-запроса/ответа
  * @param headers  список заголовков инициализации
@@ -4516,7 +4516,7 @@ awh::proto::http::Headers::Headers(const provider_t * provider, const fields_t &
 awh::proto::http::Headers::Headers(const provider_t * provider, const entries_t & headers) noexcept :
  Headers(proto_t::NONE, provider, headers) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param provider объект провайдера HTTP-запроса/ответа
  * @param headers  список заголовков инициализации
@@ -4525,7 +4525,7 @@ awh::proto::http::Headers::Headers(const provider_t * provider, const entries_t 
 awh::proto::http::Headers::Headers(const provider_t * provider, const multimap_t & headers) noexcept :
  Headers(proto_t::NONE, provider, ::convert(headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param provider объект провайдера HTTP-запроса/ответа
  * @param headers  список заголовков инициализации
@@ -4534,7 +4534,7 @@ awh::proto::http::Headers::Headers(const provider_t * provider, const multimap_t
 awh::proto::http::Headers::Headers(const provider_t * provider, initializer_list <header_t> headers) noexcept :
  Headers(proto_t::NONE, provider, fields_t (headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор перемещения: заводит объект переносом (пространство имён HTTP-протокола)
  *
  * @param provider объект провайдера HTTP-запроса/ответа
  * @param headers  список заголовков инициализации
@@ -4543,7 +4543,7 @@ awh::proto::http::Headers::Headers(const provider_t * provider, initializer_list
 awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, const fields_t & headers) noexcept :
  Headers(proto_t::NONE, ::move(provider), headers) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор перемещения: заводит объект переносом (пространство имён HTTP-протокола)
  *
  * @param provider объект провайдера HTTP-запроса/ответа
  * @param headers  список заголовков инициализации
@@ -4552,7 +4552,7 @@ awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, const fi
 awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, const entries_t & headers) noexcept :
  Headers(proto_t::NONE, ::move(provider), headers) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор перемещения: заводит объект переносом (пространство имён HTTP-протокола)
  *
  * @param provider объект провайдера HTTP-запроса/ответа
  * @param headers  список заголовков инициализации
@@ -4561,7 +4561,7 @@ awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, const en
 awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, const multimap_t & headers) noexcept :
  Headers(proto_t::NONE, ::move(provider), ::convert(headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор перемещения: заводит объект переносом (пространство имён HTTP-протокола)
  *
  * @param provider объект провайдера HTTP-запроса/ответа
  * @param headers  список заголовков инициализации
@@ -4570,7 +4570,7 @@ awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, const mu
 awh::proto::http::Headers::Headers(unique_ptr <provider_t> && provider, initializer_list <header_t> headers) noexcept :
  Headers(proto_t::NONE, ::move(provider), fields_t (headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param proto    протокол HTTP-запроса/ответа
  * @param provider объект провайдера HTTP-запроса/ответа
@@ -4609,7 +4609,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, const provider_t * provi
 	}
 }
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param proto    протокол HTTP-запроса/ответа
  * @param provider объект провайдера HTTP-запроса/ответа
@@ -4648,7 +4648,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, const provider_t * provi
 	}
 }
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param proto    протокол HTTP-запроса/ответа
  * @param provider объект провайдера HTTP-запроса/ответа
@@ -4658,7 +4658,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, const provider_t * provi
 awh::proto::http::Headers::Headers(const proto_t proto, const provider_t * provider, const multimap_t & headers) noexcept :
  Headers(proto, provider, ::convert(headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param proto    протокол HTTP-запроса/ответа
  * @param provider объект провайдера HTTP-запроса/ответа
@@ -4668,7 +4668,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, const provider_t * provi
 awh::proto::http::Headers::Headers(const proto_t proto, const provider_t * provider, initializer_list <header_t> headers) noexcept :
  Headers(proto, provider, fields_t (headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор перемещения: заводит объект переносом (пространство имён HTTP-протокола)
  *
  * @param proto    протокол HTTP-запроса/ответа
  * @param provider объект провайдера HTTP-запроса/ответа
@@ -4703,7 +4703,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> 
 	}
 }
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор перемещения: заводит объект переносом (пространство имён HTTP-протокола)
  *
  * @param proto    протокол HTTP-запроса/ответа
  * @param provider объект провайдера HTTP-запроса/ответа
@@ -4738,7 +4738,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> 
 	}
 }
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор перемещения: заводит объект переносом (пространство имён HTTP-протокола)
  *
  * @param proto    протокол HTTP-запроса/ответа
  * @param provider объект провайдера HTTP-запроса/ответа
@@ -4748,7 +4748,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> 
 awh::proto::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && provider, const multimap_t & headers) noexcept :
  Headers(proto, ::move(provider), ::convert(headers)) {}
 /**
- * @brief Конструктор класса "Headers"
+ * @brief Конструктор перемещения: заводит объект переносом (пространство имён HTTP-протокола)
  *
  * @param proto    протокол HTTP-запроса/ответа
  * @param provider объект провайдера HTTP-запроса/ответа
@@ -4758,7 +4758,7 @@ awh::proto::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> 
 awh::proto::http::Headers::Headers(const proto_t proto, unique_ptr <provider_t> && provider, initializer_list <header_t> headers) noexcept :
  Headers(proto, ::move(provider), fields_t (headers)) {}
 /**
- * @brief Деструктор класса "Headers"
+ * @brief Деструктор класса Пространство имён HTTP-протокола
  *
  */
 awh::proto::http::Headers::~Headers() noexcept {

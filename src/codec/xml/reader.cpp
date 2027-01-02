@@ -618,7 +618,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::xml::Reader::Settings::Settings() noexcept :
@@ -9346,7 +9346,7 @@ bool awh::codec::xml::Reader::inject(const size_t begin, const size_t end, const
 	return true;
 }
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор по умолчанию класса поточного чтения бинарной записи
  *
  */
 awh::codec::xml::Reader::Reader() noexcept :
@@ -9366,7 +9366,7 @@ awh::codec::xml::Reader::Reader() noexcept :
 	this->reset();
 }
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор класса поточного чтения бинарной записи с заданными параметрами
  *
  * @param settings настройки разбора текста разметки
  *
@@ -9388,7 +9388,7 @@ awh::codec::xml::Reader::Reader(const settings_t & settings) noexcept :
 	this->reset();
 }
 /**
- * @brief Деструктор класса "Reader"
+ * @brief Деструктор класса поточного чтения бинарной записи
  *
  */
 awh::codec::xml::Reader::~Reader() noexcept {
@@ -9403,7 +9403,7 @@ awh::codec::xml::Reader::~Reader() noexcept {
 }
 
 /**
- * @brief Конструктор структуры "Entity"
+ * @brief Конструктор структуры объявления сущности внутреннего подмножества описания типа
  *
  */
 awh::codec::xml::Reader::Entity::Entity() noexcept :
@@ -9411,14 +9411,14 @@ awh::codec::xml::Reader::Entity::Entity() noexcept :
  unparsed(false), external(false) {}
 
 /**
- * @brief Конструктор структуры "Default"
+ * @brief Конструктор структуры значения атрибута, объявленное по умолчанию
  *
  */
 awh::codec::xml::Reader::Default::Default() noexcept :
  tokenized(false), defaulted(false) {}
 
 /**
- * @brief Конструктор структуры "Survey"
+ * @brief Конструктор структуры хода поиска конца описания типа документа
  *
  */
 awh::codec::xml::Reader::Survey::Survey() noexcept :
@@ -9427,25 +9427,25 @@ awh::codec::xml::Reader::Survey::Survey() noexcept :
  begin(string::npos), offset(9) {}
 
 /**
- * @brief Конструктор структуры "Digest"
+ * @brief Конструктор структуры параметров Digest-авторизации
  *
  */
 awh::codec::xml::Reader::Digest::Digest() noexcept : hash(0), index(0) {}
 
 /**
- * @brief Конструктор структуры "Splice"
+ * @brief Конструктор структуры области подставленной в текст сущности
  *
  */
 awh::codec::xml::Reader::Splice::Splice() noexcept : end(0), depth(0), delta(0) {}
 
 /**
- * @brief Конструктор структуры "Title"
+ * @brief Конструктор структуры записи имени в арене дерева разметки
  *
  */
 awh::codec::xml::Reader::Title::Title() noexcept : local(0), prefix(0) {}
 
 /**
- * @brief Конструктор структуры "Element"
+ * @brief Конструктор структуры открытого узла разметки
  *
  */
 awh::codec::xml::Reader::Element::Element() noexcept :
@@ -9453,7 +9453,7 @@ awh::codec::xml::Reader::Element::Element() noexcept :
  space(space_t::DEFAULT), trunc(0), bindings(0) {}
 
 /**
- * @brief Конструктор структуры "Record"
+ * @brief Конструктор структуры Собранное событие разбора
  *
  */
 awh::codec::xml::Reader::Record::Record() noexcept : defaulted(false) {}

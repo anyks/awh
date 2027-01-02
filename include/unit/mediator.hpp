@@ -427,20 +427,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Mediator"
+				 * @brief Конструктор класса посредника
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Mediator"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Mediator() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Mediator"
+				 * @brief Деструктор класса посредника
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Mediator"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

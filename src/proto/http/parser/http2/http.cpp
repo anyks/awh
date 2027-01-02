@@ -941,7 +941,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Limits"
+ * @brief Конструктор структуры общего ядра ограничений безопасности
  *
  */
 awh::proto::http::Parser_HTTP2::Limits::Limits() noexcept :
@@ -956,7 +956,7 @@ awh::proto::http::Parser_HTTP2::Limits::Limits() noexcept :
  maxContinuationFrames(MAX_CONTINUATION_FRAMES) {}
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::proto::http::Parser_HTTP2::Settings::Settings() noexcept :
@@ -1038,7 +1038,7 @@ void awh::proto::http::Parser_HTTP2::Ratelim::init(const uint64_t burst, const u
 	this->value = this->burst = burst;
 }
 /**
- * @brief Конструктор класса "Ratelim"
+ * @brief Конструктор класса token-bucket для ограничения частоты событий (защита от flood)
  *
  */
 awh::proto::http::Parser_HTTP2::Ratelim::Ratelim() noexcept :
@@ -1076,7 +1076,7 @@ void awh::proto::http::Parser_HTTP2::Stream::compactSendBuffer() noexcept {
 	}
 }
 /**
- * @brief Конструктор класса "Stream"
+ * @brief Конструктор класса состояния одного потока (RFC 9113 §5.1)
  *
  */
 awh::proto::http::Parser_HTTP2::Stream::Stream() noexcept :
@@ -1092,13 +1092,13 @@ awh::proto::http::Parser_HTTP2::Stream::Stream() noexcept :
  source(nullptr), headers(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Ratelims"
+ * @brief Конструктор структуры rate-лимитов
  *
  */
 awh::proto::http::Parser_HTTP2::Ratelims::Ratelims() noexcept : now(0) {}
 
 /**
- * @brief Конструктор структуры "Window"
+ * @brief Конструктор структуры окон flow control соединения
  *
  */
 awh::proto::http::Parser_HTTP2::Window::Window() noexcept :
@@ -1108,21 +1108,21 @@ awh::proto::http::Parser_HTTP2::Window::Window() noexcept :
  localInit(h2::proto::DEFAULT_WINDOW_SIZE) {}
 
 /**
- * @brief Конструктор структуры "Buffer"
+ * @brief Конструктор структуры бинарного буфера адреса постоянной ёмкости
  *
  */
 awh::proto::http::Parser_HTTP2::Buffer::Buffer() noexcept :
  input{""}, deferred{""}, output{""}, outputPos(0) {}
 
 /**
- * @brief Конструктор структуры "Header_Block"
+ * @brief Конструктор структуры собираемого блока заголовков (HEADERS + CONTINUATION)
  *
  */
 awh::proto::http::Parser_HTTP2::Header_Block::Header_Block() noexcept :
  stream(0), frames(0), promised(0), buffer{""} {}
 
 /**
- * @brief Конструктор структуры "Flags"
+ * @brief Конструктор по умолчанию структуры флагов состояния сообщения
  *
  */
 awh::proto::http::Parser_HTTP2::Flags::Flags() noexcept :
@@ -1133,14 +1133,14 @@ awh::proto::http::Parser_HTTP2::Flags::Flags() noexcept :
  prefaceReceived(false) {}
 
 /**
- * @brief Конструктор структуры "Reset"
+ * @brief Конструктор структуры записи о потоке, оборванном сбросом
  *
  */
 awh::proto::http::Parser_HTTP2::Reset::Reset() noexcept :
  id(0), local(false) {}
 
 /**
- * @brief Конструктор структуры "Transfer"
+ * @brief Конструктор структуры для управления передачей данных при выполнении запросов ICMP
  *
  */
 awh::proto::http::Parser_HTTP2::Transfer::Transfer() noexcept :
@@ -1158,21 +1158,21 @@ awh::proto::http::Parser_HTTP2::Transfer::Transfer() noexcept :
  outputHighWater(OUTPUT_HIGH_WATER) {}
 
 /**
- * @brief Конструктор структуры "Slot"
+ * @brief Конструктор структуры параметров передачи данных
  *
  */
 awh::proto::http::Parser_HTTP2::Transfer::Slot::Slot() noexcept :
  urgency(0), incremental(false), id(0) {}
 
 /**
- * @brief Конструктор структуры "Pending"
+ * @brief Конструктор структуры отложенного приоритета ещё не открытого потока
  *
  */
 awh::proto::http::Parser_HTTP2::Transfer::Pending::Pending() noexcept :
  urgency(0), incremental(false), id(0) {}
 
 /**
- * @brief Конструктор структуры "Callbacks"
+ * @brief Конструктор структуры функция обратного вызова
  *
  */
 awh::proto::http::Parser_HTTP2::Callbacks::Callbacks() noexcept :
@@ -6919,7 +6919,7 @@ void awh::proto::http::Parser_HTTP2::on(provider_callback_t callback) noexcept {
 	this->_callbacks.provider = ::move(callback);
 }
 /**
- * @brief Конструктор класса "Parser_HTTP2"
+ * @brief Конструктор класса парсера протокола HTTP/2 (RFC 9113)
  *
  * @param direct направление трафика (REQUEST - мы сервер, RESPONSE - мы клиент)
  *
@@ -6942,7 +6942,7 @@ awh::proto::http::Parser_HTTP2::Parser_HTTP2(const direct_t direct) noexcept :
 	this->_ratelims.prio.init(this->_limits.prioLimitBurst, this->_limits.prioLimitRate);
 }
 /**
- * @brief Деструктор класса "Parser_HTTP2"
+ * @brief Деструктор класса парсера протокола HTTP/2 (RFC 9113)
  *
  */
 awh::proto::http::Parser_HTTP2::~Parser_HTTP2() noexcept = default;

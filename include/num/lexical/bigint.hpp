@@ -228,10 +228,10 @@ namespace awh {
 			uint16_t length;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Limbs"
+			 * @brief Конструктор структуры вектора разрядов фиксированной ёмкости на стеке
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Limbs"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */
@@ -1267,11 +1267,11 @@ namespace awh {
 			limbs_t <BIGINT_LIMBS> vec;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "BigInt"
+			 * @brief Конструктор по умолчанию структуры значения длинной арифметики для точного округления
 			 *
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "BigInt"
+			 * @brief Constructor by default
 			 *
 			 * \~
 			 */
@@ -1322,12 +1322,12 @@ namespace awh {
 			BigInt & operator = (BigInt &&) = delete;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "BigInt"
+			 * @brief Конструктор структуры значения длинной арифметики для точного округления с заданными параметрами
 			 *
 			 * @param value исходное 64-битное значение
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "BigInt"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param value source 64-bit value
 			 *

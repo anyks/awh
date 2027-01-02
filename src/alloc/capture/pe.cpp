@@ -1430,13 +1430,13 @@ const char * awh::alloc::PECapture::name() const noexcept {
 awh::alloc::PECapture::Patch::Patch() noexcept :
  entry(nullptr), body(nullptr), saved{0}, moved(0), applied(false) {}
 /**
- * @brief Конструктор класса "PECapture"
+ * @brief Конструктор класса Пространство имён распределителя памяти
  *
  */
 awh::alloc::PECapture::PECapture() noexcept :
  _library(0), _arena{nullptr}, _arenaUsed{0}, _arenaSize{0}, _acquired(false) {}
 /**
- * @brief Деструктор класса "PECapture"
+ * @brief Деструктор класса Пространство имён распределителя памяти
  *
  * @details Захват здесь НЕ снимается намеренно. Память, выданная нами, живёт дольше
  *          самого захвата: разрушители статических объектов чужих единиц трансляции

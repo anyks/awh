@@ -187,23 +187,23 @@ namespace awh {
 			uint32_t length;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Span"
+			 * @brief Конструктор по умолчанию структуры Отрезок в хранилище знаков
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Span"
+			 * @brief Constructor by default
 			 *
 			 * \~
 			 */
 			constexpr Span() noexcept : offset(0), length(0) {}
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Span"
+			 * @brief Конструктор структуры Отрезок в хранилище знаков с заданными параметрами
 			 *
 			 * @param offset смещение начала отрезка в хранилище знаков
 			 * @param length длина отрезка в байтах
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Span"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param offset offset of the beginning of the segment in the storage of the characters
 			 * @param length length of the segment in bytes
@@ -260,10 +260,10 @@ namespace awh {
 			uint64_t offset;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Location"
+			 * @brief Конструктор по умолчанию структуры Положение в исходном тексте, общее у всех кодеков рамки
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Location"
+			 * @brief Constructor by default
 			 *
 			 * \~
 			 */
@@ -271,14 +271,14 @@ namespace awh {
 			 line(0), column(0), offset(static_cast <uint64_t> (~0ull)) {}
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Location"
+			 * @brief Конструктор структуры Положение в исходном тексте, общее у всех кодеков рамки с заданными параметрами
 			 *
 			 * @param line   номер строки, считая с единицы
 			 * @param column положение в строке, считая с единицы
 			 * @param offset смещение от начала текста в байтах
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Location"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param line   line number counted from one
 			 * @param column position in the line counted from one

@@ -45,7 +45,7 @@ struct awh::fingerprint::Profile::Impl {
 	// Заимствованный профиль отпечатка A-NTS
 	const nts::fingerprint::profile_t * view;
 	/**
-	 * @brief Конструктор структуры "Impl"
+	 * @brief Конструктор структуры тела якоря сервиса времени
 	 *
 	 */
 	explicit Impl() noexcept : owned(false), view(nullptr) {}

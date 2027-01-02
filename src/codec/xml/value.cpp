@@ -3674,7 +3674,7 @@ awh::codec::xml::value_t & awh::codec::xml::Value::operator = (value_t && value)
 	return (* this);
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор по умолчанию класса ссылки на значение документа
  *
  */
 awh::codec::xml::Value::Value() noexcept :
@@ -3760,7 +3760,7 @@ awh::codec::xml::Value::Value(value_t && value) noexcept :
 }
 
 /**
- * @brief Конструктор класса "Builder"
+ * @brief Конструктор класса потоковой сборки владеющего значения ABC
  *
  */
 awh::codec::xml::Builder::Builder() noexcept {}
@@ -5234,21 +5234,21 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ typename std::enable_if <std::is_same <c
 awh::codec::xml::Value::operator [] <char> (const char) const noexcept;
 
 /**
- * @brief Конструктор структуры "Property"
+ * @brief Конструктор структуры записи атрибута в арене дерева разметки
  *
  */
 awh::codec::xml::Value::Property::Property() noexcept :
  uri{""}, value{""}, local{""}, prefix{""} {}
 
 /**
- * @brief Конструктор структуры "Namespace"
+ * @brief Конструктор структуры связывания префикса с пространством имён
  *
  */
 awh::codec::xml::Value::Namespace::Namespace() noexcept :
  uri{""}, prefix{""} {}
 
 /**
- * @brief Конструктор структуры "Entry"
+ * @brief Конструктор структуры записи отображения имён: первый узел с именем и число одноимённых
  *
  * @param first номер первого вложенного узла с этим именем
  *

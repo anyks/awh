@@ -325,22 +325,22 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Version"
+			 * @brief Конструктор по умолчанию класса работы с версиями
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Version"
+			 * @brief Constructor by default
 			 *
 			 * \~
 			 */
 			explicit Version() noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Version"
+			 * @brief Конструктор класса работы с версиями с заданными параметрами
 			 *
 			 * @param version устанавливаемая версия
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Version"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param version version to set
 			 *
@@ -349,12 +349,12 @@ namespace awh {
 			explicit Version(const char * version) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Version"
+			 * @brief Конструктор класса работы с версиями с заданными параметрами
 			 *
 			 * @param version устанавливаемая версия
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Version"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param version version to set
 			 *
@@ -363,12 +363,12 @@ namespace awh {
 			explicit Version(const string & version) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Version"
+			 * @brief Конструктор класса работы с версиями с заданными параметрами
 			 *
 			 * @param version устанавливаемая версия
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Version"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param version version to set
 			 *
@@ -377,10 +377,10 @@ namespace awh {
 			explicit Version(const uint32_t version) noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "Version"
+			 * @brief Деструктор класса работы с версиями
 			 *
 			 * \~english
-			 * @brief Destructor of the class "Version"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */

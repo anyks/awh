@@ -1104,10 +1104,10 @@ namespace awh {
 				uint64_t natural;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Numeric"
+				 * @brief Конструктор структуры числа, разобранное из записи своей
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Numeric"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -1143,10 +1143,10 @@ namespace awh {
 				uint32_t depth;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Location"
+				 * @brief Конструктор структуры положения в исходном тексте
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Location"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -1196,10 +1196,10 @@ namespace awh {
 				uint32_t nanoseconds;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Stamp"
+				 * @brief Конструктор структуры отметки времени
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Stamp"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */

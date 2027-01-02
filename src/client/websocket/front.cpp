@@ -1150,7 +1150,7 @@ bool awh::client::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
 	return result;
 }
 /**
- * @brief Конструктор класса "Front"
+ * @brief Конструктор класса сервера для работы с протоколом WebSocket
  *
  * @param client  фасад клиента WebSocket
  * @param framing способ кадрирования транспорта единственной сессии
@@ -1159,7 +1159,7 @@ bool awh::client::Websocket::Front::sendFrame(const uint64_t sid, const proto::w
 awh::client::Websocket::Front::Front(websocket_t & client, const proto::websocket_t::framing_t framing) noexcept :
  _flushing(false), _pingSeq(0), _client(client), _framing(framing) {}
 /**
- * @brief Деструктор класса "Front"
+ * @brief Деструктор класса сервера для работы с протоколом WebSocket
  *
  */
 awh::client::Websocket::Front::~Front() noexcept = default;

@@ -983,7 +983,7 @@ const awh::alloc::functions_t & awh::alloc::ZoneCapture::originals() const noexc
 	return this->_originals;
 }
 /**
- * @brief Конструктор класса "ZoneCapture"
+ * @brief Конструктор класса Пространство имён распределителя памяти
  *
  * @details Захват здесь НЕ снимается намеренно. Память, выданная нами, живёт дольше
  *          самого захвата: разрушители статических объектов чужих единиц трансляции
@@ -1002,7 +1002,7 @@ const awh::alloc::functions_t & awh::alloc::ZoneCapture::originals() const noexc
  */
 awh::alloc::ZoneCapture::ZoneCapture() noexcept : _originals(), _acquired(false) {}
 /**
- * @brief Деструктор класса "ZoneCapture"
+ * @brief Деструктор класса Пространство имён распределителя памяти
  *
  * @note Память при выходе процесса намеренно не возвращается вовсе, как и у
  *       распределителей третьей стороны

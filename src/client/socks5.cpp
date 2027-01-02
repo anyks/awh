@@ -100,7 +100,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Endpoint"
+ * @brief Конструктор структуры точки назначения исходящего соединения
  *
  */
 awh::client::Socks5::Endpoint::Endpoint() noexcept : attr(nullptr) {}
@@ -2447,14 +2447,14 @@ bool awh::client::Socks5::endpoint(string_view addr, const uint16_t port) noexce
 	return false;
 }
 /**
- * @brief Конструктор класса "Socks5"
+ * @brief Конструктор класса Пространство имён протоколов
  *
  */
 awh::client::Socks5::Socks5() noexcept :
  _targetType(event::type_t::STREAM),
  _targetProtocol(event::protocol_t::TCP), _frames{""} {}
 /**
- * @brief Конструктор класса "Socks5"
+ * @brief Конструктор класса Пространство имён сервера с заданными параметрами
  *
  * @param dns объект DNS-резолвера
  *
@@ -2463,7 +2463,7 @@ awh::client::Socks5::Socks5(unit::dns_t * dns) noexcept :
  client_t(dns), _targetType(event::type_t::STREAM),
  _targetProtocol(event::protocol_t::TCP), _frames{""} {}
 /**
- * @brief Конструктор класса "Socks5"
+ * @brief Конструктор класса Пространство имён клиента с заданными параметрами
  *
  * @param ctl идентификатор контекста безопасности
  *
@@ -2472,7 +2472,7 @@ awh::client::Socks5::Socks5(const tls::coder::id_t ctl) noexcept :
  client_t(ctl), _targetType(event::type_t::STREAM),
  _targetProtocol(event::protocol_t::TCP), _frames{""} {}
 /**
- * @brief Конструктор класса "Socks5"
+ * @brief Конструктор класса Пространство имён клиента с заданными параметрами
  *
  * @param ctl идентификатор контекста безопасности
  * @param dns объект DNS-резолвера
@@ -2482,7 +2482,7 @@ awh::client::Socks5::Socks5(const tls::coder::id_t ctl, unit::dns_t * dns) noexc
  client_t(ctl, dns), _targetType(event::type_t::STREAM),
  _targetProtocol(event::protocol_t::TCP), _frames{""} {}
 /**
- * @brief Деструктор класса "Socks5"
+ * @brief Деструктор класса Пространство имён протоколов
  *
  */
 awh::client::Socks5::~Socks5() noexcept = default;

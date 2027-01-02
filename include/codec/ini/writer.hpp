@@ -666,10 +666,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Settings"
+							 * @brief Конструктор класса настройки записи текста настроек
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Settings"
+							 * @brief Constructor of the class
 							 *
 							 * \~
 							 */
@@ -1269,22 +1269,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор по умолчанию класса записи текста настроек
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Writer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор класса записи текста настроек с заданными параметрами
 					 *
 					 * @param settings настройки записи текста настроек
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the writing of a settings text
 					 *

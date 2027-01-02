@@ -690,14 +690,14 @@ bool awh::Network_Queue::front(const void ** data, size_t & size) const noexcept
 	return true;
 }
 /**
- * @brief Конструктор класса "Network_Queue"
+ * @brief Конструктор класса для работы с сетевыми очередями (буфер исходящих данных соединения)
  *
  */
 awh::Network_Queue::Network_Queue() noexcept :
  _type(type_t::NONE), _read(0), _write(0), _total(0),
  _count(0), _bwrite(0), _buffer(nullptr) {}
 /**
- * @brief Деструктор класса "Network_Queue"
+ * @brief Деструктор класса для работы с сетевыми очередями (буфер исходящих данных соединения)
  *
  */
 awh::Network_Queue::~Network_Queue() noexcept {

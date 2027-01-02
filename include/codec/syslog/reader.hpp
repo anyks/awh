@@ -255,10 +255,10 @@ namespace awh {
 						uint32_t maxStructures;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры настроек разбора сообщений системного журнала
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -964,22 +964,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор по умолчанию класса потокового чтения сообщений системного журнала
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор класса потокового чтения сообщений системного журнала с заданными параметрами
 					 *
 					 * @param settings настройки разбора текста
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a text
 					 *
@@ -988,10 +988,10 @@ namespace awh {
 					explicit Reader(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Reader"
+					 * @brief Деструктор класса потокового чтения сообщений системного журнала
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Reader"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

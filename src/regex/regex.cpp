@@ -85,7 +85,7 @@ namespace {
 		// Код ошибки последней операции потока
 		regex::error_t error;
 		/**
-		 * @brief Конструктор структуры "Report"
+		 * @brief Конструктор структуры отчёта об ошибке последней операции потока исполнения
 		 *
 		 */
 		explicit Report() noexcept :
@@ -777,7 +777,7 @@ string_view awh::RegularExpression::capture(string_view text, const vector <pair
 	return "";
 }
 /**
- * @brief Конструктор класса "RegularExpression"
+ * @brief Конструктор класса работы с регулярными выражениями
  *
  */
 awh::RegularExpression::RegularExpression() noexcept :

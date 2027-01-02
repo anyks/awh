@@ -191,10 +191,10 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор класса "Origin"
+						 * @brief Конструктор класса идентификатора сессии клиента, работающего через прокси
 						 *
 						 * \~english
-						 * @brief Constructor of the class "Origin"
+						 * @brief Constructor of the class
 						 *
 						 * \~
 						 */
@@ -259,10 +259,10 @@ namespace awh {
 					vector <uint8_t> rx;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Peer"
+					 * @brief Конструктор структуры для хранения информации о пирах
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Peer"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -306,10 +306,10 @@ namespace awh {
 					unordered_set <event::id_t> eventSet;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "UDP_Server"
+					 * @brief Конструктор структуры для хранения информации о UDP-серверах
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "UDP_Server"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1739,22 +1739,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Socks5"
+				 * @brief Конструктор по умолчанию класса Пространство имён сервера
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Socks5"
+				 * @brief Constructor by default
 				 *
 				 * \~
 				 */
 				explicit Socks5() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Socks5"
+				 * @brief Конструктор класса Пространство имён сервера с заданными параметрами
 				 *
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Socks5"
+				 * @brief Constructor with the specified parameters
 				 *
 				 * @param dns DNS resolver object
 				 *
@@ -1764,10 +1764,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Socks5"
+				 * @brief Деструктор класса Пространство имён сервера
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Socks5"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

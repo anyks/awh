@@ -253,10 +253,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Concealed"
+			 * @brief Конструктор по умолчанию класса Шаблон распределителя укрытой памяти
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Concealed"
+			 * @brief Constructor by default
 			 *
 			 * \~
 			 */
@@ -277,10 +277,10 @@ namespace awh {
 			template <typename U>
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Concealed"
+			 * @brief Конструктор копирования: заводит копию (шаблон распределителя укрытой памяти)
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Concealed"
+			 * @brief Constructor (copy)
 			 *
 			 * \~
 			 */
@@ -681,10 +681,10 @@ namespace awh {
 				Key_RSA * key;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Params_RSA"
+				 * @brief Конструктор структуры параметров RSA
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Params_RSA"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -2999,20 +2999,20 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Crypto"
+			 * @brief Конструктор класса криптографии
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Crypto"
+			 * @brief Constructor of the class
 			 *
 			 * \~
 			 */
 			explicit Crypto() noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "Crypto"
+			 * @brief Деструктор класса криптографии
 			 *
 			 * \~english
-			 * @brief Destructor of the class "Crypto"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */

@@ -968,22 +968,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор по умолчанию класса события CEF, удерживаемого целиком
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор класса события CEF, удерживаемого целиком с заданными параметрами
 					 *
 					 * @param settings настройки разбора документа
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a document
 					 *
@@ -992,10 +992,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Document"
+					 * @brief Деструктор класса события CEF, удерживаемого целиком
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Document"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

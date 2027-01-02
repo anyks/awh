@@ -250,14 +250,14 @@ namespace awh {
 			explicit Params() noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Params"
+			 * @brief Конструктор структуры Параметры вывода ключа из пароля
 			 *
 			 * @param memory память в кибибайтах
 			 * @param passes число проходов
 			 * @param lanes  число дорожек
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Params"
+			 * @brief Constructor of the structure
 			 *
 			 * @param memory memory in kibibytes
 			 * @param passes number of the passes
@@ -348,10 +348,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Anchor"
+				 * @brief Деструктор класса якоря срока жизни
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Anchor"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */
@@ -483,13 +483,13 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Tsa"
+				 * @brief Конструктор класса Якорь срока жизни на сервисе меток времени RFC 3161
 				 *
 				 * @param transport функция обмена с сервисом времени
 				 * @param trusted   сертификаты цепочки сервиса в кодировке DER
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Tsa"
+				 * @brief Constructor of the class
 				 *
 				 * @param transport function of the exchange with the time service
 				 * @param trusted   certificates of the chain of the service in the DER encoding
@@ -499,10 +499,10 @@ namespace awh {
 				explicit Tsa(const transport_t & transport, const vector <vector <uint8_t>> & trusted) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Tsa"
+				 * @brief Деструктор класса Якорь срока жизни на сервисе меток времени RFC 3161
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Tsa"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */
@@ -637,12 +637,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Tpm"
+				 * @brief Конструктор класса Якорь срока жизни на аппаратном модуле TPM 2.0
 				 *
 				 * @param transport функция обмена с модулем TPM
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Tpm"
+				 * @brief Constructor of the class
 				 *
 				 * @param transport function of the exchange with the TPM module
 				 *
@@ -651,10 +651,10 @@ namespace awh {
 				explicit Tpm(const transport_t & transport) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Tpm"
+				 * @brief Деструктор класса Якорь срока жизни на аппаратном модуле TPM 2.0
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Tpm"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */
@@ -797,7 +797,7 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Token"
+				 * @brief Конструктор класса Якорь срока жизни на аппаратном токене PKCS#11
 				 *
 				 * @param module путь к динамическому модулю PKCS#11
 				 * @param uri    адрес токена и ключа в записи RFC 7512
@@ -806,7 +806,7 @@ namespace awh {
 				 * @param clock  якорь, который даёт текущее время
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Token"
+				 * @brief Constructor of the class
 				 *
 				 * @param module path to the dynamic PKCS#11 module
 				 * @param uri    address of the token and of the key in the RFC 7512 record
@@ -819,10 +819,10 @@ namespace awh {
 				explicit Token(const string & module, const string & uri, const string & pin, const scheme_t scheme, anchor_t & clock) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Token"
+				 * @brief Деструктор класса Якорь срока жизни на аппаратном токене PKCS#11
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Token"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */
@@ -1273,20 +1273,20 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Honey"
+			 * @brief Конструктор класса honey-контейнера
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Honey"
+			 * @brief Constructor of the class
 			 *
 			 * \~
 			 */
 			explicit Honey() noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "Honey"
+			 * @brief Деструктор класса honey-контейнера
 			 *
 			 * \~english
-			 * @brief Destructor of the class "Honey"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */

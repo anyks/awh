@@ -107,7 +107,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::toml::Writer::Settings::Settings() noexcept :
@@ -3678,14 +3678,14 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <u
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <float> (const string_view, const float) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::toml::Writer::number <double> (const string_view, const double) noexcept;
 /**
- * @brief Конструктор класса "Writer"
+ * @brief Конструктор по умолчанию класса сборки бинарной записи
  *
  */
 awh::codec::toml::Writer::Writer() noexcept :
  _torn(false), _tabled(false), _trailable(false),
  _length(0), _restore(0), _error(error_t::NONE), _written(newline_t::LF) {}
 /**
- * @brief Конструктор класса "Writer"
+ * @brief Конструктор класса сборки бинарной записи с заданными параметрами
  *
  * @param settings настройки записи текста настроек
  *
@@ -3696,7 +3696,7 @@ awh::codec::toml::Writer::Writer(const settings_t & settings) noexcept :
  _written(settings.newline), _settings(settings) {}
 
 /**
- * @brief Конструктор структуры "Level"
+ * @brief Конструктор структуры уровня вложенности собираемого значения
  *
  * @param context   вид окружения записываемого значения
  * @param multiline признак многострочной записи перечня

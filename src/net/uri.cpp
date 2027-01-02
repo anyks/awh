@@ -1984,7 +1984,7 @@ namespace uri {
 };
 
 /**
- * @brief Конструктор структуры "User"
+ * @brief Конструктор структуры пользователя URI
  *
  */
 awh::Uniform_Resource_Identifier::User::User() noexcept :
@@ -5723,7 +5723,7 @@ awh::Uniform_Resource_Identifier::Uniform_Resource_Identifier(const Uniform_Reso
 	}
 }
 /**
- * @brief Конструктор класса "Uniform_Resource_Identifier"
+ * @brief Конструктор класса для работы с универсальными идентификаторами ресурсов
  *
  */
 awh::Uniform_Resource_Identifier::Uniform_Resource_Identifier() noexcept :
@@ -5733,7 +5733,7 @@ awh::Uniform_Resource_Identifier::Uniform_Resource_Identifier() noexcept :
 	this->_addr = make_unique <net_addr_t> ();
 }
 /**
- * @brief Деструктор класса "Uniform_Resource_Identifier"
+ * @brief Деструктор класса для работы с универсальными идентификаторами ресурсов
  *
  */
 awh::Uniform_Resource_Identifier::~Uniform_Resource_Identifier() noexcept {}

@@ -752,20 +752,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Storage"
+				 * @brief Конструктор класса хранилища собранных регулярных выражений
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Storage"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Storage() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Storage"
+				 * @brief Деструктор класса хранилища собранных регулярных выражений
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Storage"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

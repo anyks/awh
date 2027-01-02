@@ -34,7 +34,7 @@
 using namespace std;
 
 /**
- * @brief Конструктор структуры "Position"
+ * @brief Конструктор структуры положения в разбираемом тексте
  *
  */
 awh::codec::cef::Position::Position() noexcept :

@@ -145,7 +145,7 @@ namespace {
 		wintun_allocate_t allocate;   // Отведение места под отправку
 		wintun_send_t send;           // Отправка пакета
 		/**
-		 * @brief Конструктор структуры "wintun_t"
+		 * @brief Конструктор структуры Набор вызовов драйвера Wintun
 		 *
 		 */
 		wintun_t() noexcept :
@@ -168,7 +168,7 @@ namespace {
 		OVERLAPPED overlapped;               // Описатель упреждающего приёма
 		std::vector <uint8_t> buffer;        // Буфер упреждающего приёма
 		/**
-		 * @brief Конструктор структуры "entry_t"
+		 * @brief Конструктор структуры Запись реестра заведённых туннельных устройств
 		 *
 		 */
 		entry_t() noexcept :
@@ -194,7 +194,7 @@ namespace {
 	template <typename MutexType = std::mutex>
 	struct muted_state_t : public awh::lock_state_t <MutexType> {
 		/**
-		 * @brief Конструктор структуры "muted_state_t"
+		 * @brief Конструктор структуры Состояние блокировок, погашенное при заведении
 		 *
 		 */
 		muted_state_t() noexcept {

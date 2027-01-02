@@ -385,7 +385,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::toml::Document::Settings::Settings() noexcept {
@@ -439,7 +439,7 @@ struct awh::codec::toml::Document::Index::Slot {
 		return ((this->length <= EMBEDDED) ? this->key.body : this->key.remote);
 	}
 	/**
-	 * @brief Конструктор структуры "Slot"
+	 * @brief Конструктор структуры параметров передачи данных
 	 *
 	 */
 	explicit Slot() noexcept : occupied(false), value(0), length(0), key{} {}
@@ -641,7 +641,7 @@ awh::codec::toml::Document::Index & awh::codec::toml::Document::Index::operator 
 	return (* this);
 }
 /**
- * @brief Конструктор класса "Index"
+ * @brief Конструктор класса оглавления контейнера
  *
  */
 awh::codec::toml::Document::Index::Index() noexcept : capacity(0), occupied(0), slots(nullptr) {}
@@ -661,7 +661,7 @@ awh::codec::toml::Document::Index::Index(index_t && index) noexcept :
 	index.slots = nullptr;
 }
 /**
- * @brief Деструктор класса "Index"
+ * @brief Деструктор класса оглавления контейнера
  *
  */
 awh::codec::toml::Document::Index::~Index() noexcept {
@@ -5524,7 +5524,7 @@ awh::codec::kind_t awh::codec::toml::Document::kind(const vector <string_view> &
 	}
 }
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор по умолчанию класса дерева документа
  *
  */
 awh::codec::toml::Document::Document() noexcept :
@@ -5542,7 +5542,7 @@ awh::codec::toml::Document::Document() noexcept :
 	this->settings(settings_t());
 }
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор класса дерева документа с заданными параметрами
  *
  * @param settings настройки дерева настроек
  *
@@ -5607,19 +5607,19 @@ awh::codec::toml::Document & awh::codec::toml::Document::operator = (const docum
 }
 
 /**
- * @brief Конструктор структуры "Key"
+ * @brief Конструктор структуры отрезка общего хранилища знаков
  *
  */
 awh::codec::toml::Document::Key::Key() noexcept : naming(naming_t::BARE) {}
 
 /**
- * @brief Конструктор структуры "Remark"
+ * @brief Конструктор структуры примечания, стоящее внутри перечня значений
  *
  */
 awh::codec::toml::Document::Remark::Remark() noexcept : trailing(false), index(0) {}
 
 /**
- * @brief Конструктор структуры "Node"
+ * @brief Конструктор структуры Узел дерева документа
  *
  */
 awh::codec::toml::Document::Node::Node() noexcept :
@@ -5633,7 +5633,7 @@ awh::codec::toml::Document::Node::Node() noexcept :
 }
 
 /**
- * @brief Конструктор структуры "Record"
+ * @brief Конструктор структуры Собранное событие разбора
  *
  */
 awh::codec::toml::Document::Record::Record() noexcept :

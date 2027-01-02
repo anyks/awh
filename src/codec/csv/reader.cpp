@@ -89,7 +89,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  * @note Терпимость к рваным записям (`ragged_t::ALLOW`) взята умолчанием НАМЕРЕННО:
  *       RFC 4180 говорит о равенстве числа полей словом «should», а не «MUST», и
@@ -3225,7 +3225,7 @@ bool awh::codec::csv::Reader::settings(const settings_t & settings) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор по умолчанию класса поточного чтения бинарной записи
  *
  */
 awh::codec::csv::Reader::Reader() noexcept :
@@ -3239,7 +3239,7 @@ awh::codec::csv::Reader::Reader() noexcept :
 	this->reset();
 }
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор класса поточного чтения бинарной записи с заданными параметрами
  *
  * @param settings настройки разбора текста
  *
@@ -3250,7 +3250,7 @@ awh::codec::csv::Reader::Reader(const settings_t & settings) noexcept : Reader()
 }
 
 /**
- * @brief Конструктор структуры "Item"
+ * @brief Конструктор структуры Снятая единица проволочной записи
  *
  */
 awh::codec::csv::Reader::Item::Item() noexcept :

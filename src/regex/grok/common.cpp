@@ -31,21 +31,21 @@
 using namespace std;
 
 /**
- * @brief Конструктор структуры "Field"
+ * @brief Конструктор по умолчанию структуры пары заголовка
  *
  */
 awh::grok::Field::Field() noexcept :
  number(0), kind(kind_t::TEXT) {}
 
 /**
- * @brief Конструктор структуры "Value"
+ * @brief Конструктор по умолчанию класса ссылки на значение документа
  *
  */
 awh::grok::Value::Value() noexcept :
  kind(kind_t::TEXT) {}
 
 /**
- * @brief Конструктор структуры "Expression"
+ * @brief Конструктор структуры Скомпилированное регулярное выражение
  *
  */
 awh::grok::Expression::Expression() noexcept :

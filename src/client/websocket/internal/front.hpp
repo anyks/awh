@@ -296,7 +296,7 @@ namespace awh {
 				virtual bool sendFrame(const uint64_t sid, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept;
 			public:
 				/**
-				 * @brief Конструктор класса "Front"
+				 * @brief Конструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 * @param client  фасад клиента WebSocket
 				 * @param framing способ кадрирования транспорта единственной сессии
@@ -304,7 +304,7 @@ namespace awh {
 				 */
 				explicit Front(websocket_t & client, const proto::websocket_t::framing_t framing = proto::websocket_t::framing_t::STREAM) noexcept;
 				/**
-				 * @brief Деструктор класса "Front"
+				 * @brief Деструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 */
 				virtual ~Front() noexcept;
@@ -392,7 +392,7 @@ namespace awh {
 				void read(const uint8_t * buffer, const size_t size) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор класса "Http1"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/1.1
 				 *
 				 * @param client фасад клиента WebSocket
 				 *
@@ -531,7 +531,7 @@ namespace awh {
 				bool sendFrame(const uint64_t sid, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор класса "Http2"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/2
 				 *
 				 * @param client фасад клиента WebSocket
 				 *
@@ -717,7 +717,7 @@ namespace awh {
 				bool sendFrame(const uint64_t sid, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор класса "Http3"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/3
 				 *
 				 * @param client фасад клиента WebSocket
 				 *

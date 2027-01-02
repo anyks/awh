@@ -739,10 +739,10 @@ namespace awh {
 			typedef struct __AWH_SHARED_EXPORT__ Position : codec::location_t {
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Position"
+				 * @brief Конструктор структуры положения в разбираемом тексте
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Position"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */

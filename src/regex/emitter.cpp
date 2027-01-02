@@ -554,7 +554,7 @@ bool awh::regex::Emitter::failed() const noexcept {
 	return this->_failed;
 }
 /**
- * @brief Конструктор класса "Emitter"
+ * @brief Конструктор класса порождения машинного кода ARM64
  *
  */
 awh::regex::Emitter::Emitter() noexcept : _failed(false), _seats(0), _stamp(SIZE_MAX) {}
@@ -1571,7 +1571,7 @@ awh::regex::Emitter::Stored::Stored(const reg_t source, const reg_t base, const 
  base(base), source(source), index(index) {}
 
 /**
- * @brief Конструктор структуры "Fixup"
+ * @brief Конструктор структуры Отложенный переход, подлежащий разрешению
  *
  */
 awh::regex::Emitter::Fixup::Fixup() noexcept : kind(kind_t::JUMP), label(0), position(0) {}

@@ -359,12 +359,12 @@ awh::Version & awh::Version::operator = (const Version & version) noexcept {
 	return (* this);
 }
 /**
- * @brief Конструктор класса "Version"
+ * @brief Конструктор по умолчанию класса работы с версиями
  *
  */
 awh::Version::Version() noexcept : _version(0) {}
 /**
- * @brief Конструктор класса "Version"
+ * @brief Конструктор класса работы с версиями с заданными параметрами
  *
  * @param version устанавливаемая версия
  *
@@ -374,7 +374,7 @@ awh::Version::Version(const char * version) noexcept : _version(0) {
 	this->set(version);
 }
 /**
- * @brief Конструктор класса "Version"
+ * @brief Конструктор класса работы с версиями с заданными параметрами
  *
  * @param version устанавливаемая версия
  *
@@ -384,7 +384,7 @@ awh::Version::Version(const string & version) noexcept : _version(0) {
 	this->set(version);
 }
 /**
- * @brief Конструктор класса "Version"
+ * @brief Конструктор класса работы с версиями с заданными параметрами
  *
  * @param version устанавливаемая версия
  *

@@ -916,7 +916,7 @@ bool awh::server::Websocket::Http3::sendFrame(const uint64_t sid, const proto::w
 	return result;
 }
 /**
- * @brief Конструктор класса "Http3"
+ * @brief Конструктор класса протокольного фронта соединения HTTP/3
  *
  * @param server фасад сервера WebSocket
  * @param eid    идентификатор события соединения

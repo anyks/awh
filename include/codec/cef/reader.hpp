@@ -292,10 +292,10 @@ namespace awh {
 						string timestamp;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры настройки разбора записей CEF
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -935,22 +935,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор по умолчанию класса потокового чтения записей CEF
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор класса потокового чтения записей CEF с заданными параметрами
 					 *
 					 * @param settings настройки разбора текста
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a text
 					 *
@@ -959,10 +959,10 @@ namespace awh {
 					explicit Reader(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Reader"
+					 * @brief Деструктор класса потокового чтения записей CEF
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Reader"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

@@ -424,7 +424,7 @@ void awh::client::Web::Http2::writable(const uint64_t sid, const size_t) noexcep
 	}
 }
 /**
- * @brief Конструктор класса "Http2"
+ * @brief Конструктор класса протокольного фронта соединения HTTP/2
  *
  * @param client фасад клиента WEB
  *
@@ -495,7 +495,7 @@ awh::client::Web::Http2::Http2(web_t & client) noexcept :
 	}));
 }
 /**
- * @brief Деструктор класса "Http2"
+ * @brief Деструктор класса протокольного фронта соединения HTTP/2
  *
  */
 awh::client::Web::Http2::~Http2() noexcept = default;

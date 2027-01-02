@@ -112,7 +112,7 @@ namespace {
 		// Тип адреса
 		uint8_t atyp;
 		/**
-		 * @brief Конструктор структуры "UDP"
+		 * @brief Конструктор структуры Упаковка структуры заголовка пакета для UDP протокола
 		 *
 		 */
 		explicit UDP() noexcept :
@@ -134,7 +134,7 @@ namespace {
 		// Статус авторизации на сервере
 		uint8_t status;
 		/**
-		 * @brief Конструктор структуры "Auth"
+		 * @brief Конструктор структуры Упаковка структуры заголовка авторизации
 		 *
 		 */
 		explicit Auth() noexcept :
@@ -156,7 +156,7 @@ namespace {
 		// Выбранный метод сервера
 		uint8_t method;
 		/**
-		 * @brief Конструктор структуры "Header"
+		 * @brief Конструктор класса HTTP-заголовка
 		 *
 		 */
 		explicit Header() noexcept :
@@ -178,7 +178,7 @@ namespace {
 		// Порт сервера
 		uint16_t port;
 		/**
-		 * @brief Конструктор структуры "IPv4"
+		 * @brief Конструктор структуры Упаковка структуры IPv4 адреса сервера
 		 *
 		 */
 		explicit IPv4() noexcept : host(0), port(0) {}
@@ -199,7 +199,7 @@ namespace {
 		// Порт сервера
 		uint16_t port;
 		/**
-		 * @brief Конструктор структуры "IPv6"
+		 * @brief Конструктор структуры Упаковка структуры IPv6 адреса сервера
 		 *
 		 */
 		explicit IPv6() noexcept : host{0}, port(0) {}
@@ -220,7 +220,7 @@ namespace {
 		uint8_t rsv;  // Зарезервированный октет
 		uint8_t type; // Тип подключения
 		/**
-		 * @brief Конструктор структуры "Request"
+		 * @brief Конструктор по умолчанию класса HTTP-запроса клиента
 		 *
 		 */
 		explicit Request() noexcept :
@@ -1042,13 +1042,13 @@ void awh::proto::socks5::Server::on(function <bool (const string &, const string
 	this->_callback = ::move(callback);
 }
 /**
- * @brief Конструктор класса "Server"
+ * @brief Конструктор класса сервера
  *
  */
 awh::proto::socks5::Server::Server() noexcept :
  socks5_t(), _callback(nullptr) {}
 /**
- * @brief Деструктор класса "Server"
+ * @brief Деструктор класса сервера
  *
  */
 awh::proto::socks5::Server::~Server() noexcept = default;

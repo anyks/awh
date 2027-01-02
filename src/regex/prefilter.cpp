@@ -1808,7 +1808,7 @@ size_t awh::regex::Prefilter::bounded(string_view text, const size_t pos) const 
 	}
 #endif
 /**
- * @brief Конструктор класса "Prefilter"
+ * @brief Конструктор класса предварительного отбора позиций сопоставления
  *
  */
 awh::regex::Prefilter::Prefilter() noexcept :

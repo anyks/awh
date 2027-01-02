@@ -248,10 +248,10 @@ namespace awh {
 						standard_t standard;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры настроек записи событий
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -569,22 +569,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор по умолчанию класса записи событий в сообщение системного журнала
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Writer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор класса записи событий в сообщение системного журнала с заданными параметрами
 					 *
 					 * @param settings настройки записи текста
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the writing of a text
 					 *
@@ -593,10 +593,10 @@ namespace awh {
 					explicit Writer(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Writer"
+					 * @brief Деструктор класса записи событий в сообщение системного журнала
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Writer"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

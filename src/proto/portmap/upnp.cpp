@@ -101,7 +101,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Mapping"
+ * @brief Конструктор структуры перенаправления порта
  *
  */
 awh::proto::portmap::upnp::Mapping::Mapping() noexcept :
@@ -111,7 +111,7 @@ awh::proto::portmap::upnp::Mapping::Mapping() noexcept :
  description{""}, internalClient{""} {}
 
 /**
- * @brief Конструктор структуры "Pinhole"
+ * @brief Конструктор структуры пробоя заслона IPv6
  *
  */
 awh::proto::portmap::upnp::Pinhole::Pinhole() noexcept :
@@ -130,7 +130,7 @@ bool awh::proto::portmap::upnp::Request::valid() const noexcept {
 	return (!this->action.empty() && !this->header.empty() && !this->body.empty());
 }
 /**
- * @brief Конструктор структуры "Request"
+ * @brief Конструктор по умолчанию класса HTTP-запроса клиента
  *
  */
 awh::proto::portmap::upnp::Request::Request() noexcept : body{""}, action{""}, header{""} {}

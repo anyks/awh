@@ -376,10 +376,10 @@ namespace awh {
 						reader_t::settings_t reader;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры настроек дерева
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -412,10 +412,10 @@ namespace awh {
 						naming_t naming;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Key"
+						 * @brief Конструктор структуры отрезка общего хранилища знаков
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Key"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -479,10 +479,10 @@ namespace awh {
 						uint32_t index;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Remark"
+						 * @brief Конструктор структуры примечания, стоящее внутри перечня значений
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Remark"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -576,10 +576,10 @@ namespace awh {
 						vector <remark_t> remarks;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Node"
+						 * @brief Конструктор структуры узла значения текста настроек
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Node"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -637,10 +637,10 @@ namespace awh {
 						uint32_t table;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Record"
+						 * @brief Конструктор структуры записи разобранного текста настроек
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Record"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1020,10 +1020,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Index"
+							 * @brief Конструктор класса оглавления контейнера
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Index"
+							 * @brief Constructor of the class of the index of a container
 							 *
 							 * \~
 							 */
@@ -1040,10 +1040,10 @@ namespace awh {
 							Index(Index && index) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор класса "Index"
+							 * @brief Деструктор класса оглавления контейнера
 							 *
 							 * \~english
-							 * @brief Destructor of the class "Index"
+							 * @brief Destructor of the class of the index of a container
 							 *
 							 * \~
 							 */
@@ -2983,22 +2983,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор по умолчанию класса дерева настроек
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор класса дерева настроек с заданными параметрами
 					 *
 					 * @param settings настройки дерева настроек
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the settings tree
 					 *
@@ -3007,10 +3007,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Document"
+					 * @brief Деструктор класса дерева настроек
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Document"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

@@ -390,10 +390,10 @@ namespace awh {
 						Vessel * vessel;
 						/**
 						 * \~russian
-						 * @brief Деструктор структуры "Sealer"
+						 * @brief Деструктор: закрываем область приёмника
 						 *
 						 * \~english
-						 * @brief Destructor of the structure "Sealer"
+						 * @brief Destructor of the structure Object sealing a secret vessel on handler exit
 						 *
 						 * \~
 						 */
@@ -430,12 +430,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Vessel"
+				 * @brief Конструктор класса приёмника тайн
 				 *
 				 * @param secrecy строгость приёмника
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Vessel"
+				 * @brief Constructor of the class
 				 *
 				 * @param secrecy strictness of the vessel
 				 *
@@ -495,10 +495,10 @@ namespace awh {
 				Vessel & operator = (Vessel && vessel) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Vessel"
+				 * @brief Деструктор класса приёмника тайн
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Vessel"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

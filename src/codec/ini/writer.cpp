@@ -273,7 +273,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор класса "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::ini::Writer::Settings::Settings() noexcept :
@@ -2386,14 +2386,14 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <un
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <float> (const string_view, const float) noexcept;
 template __AWH_SHARED_TEMPLATE_EXPORT__ bool awh::codec::ini::Writer::number <double> (const string_view, const double) noexcept;
 /**
- * @brief Конструктор класса "Writer"
+ * @brief Конструктор по умолчанию класса сборки бинарной записи
  *
  */
 awh::codec::ini::Writer::Writer() noexcept :
  _valued(false), _guarded(false), _sectioned(false),
  _error(error_t::NONE), _written(newline_t::LF) {}
 /**
- * @brief Конструктор класса "Writer"
+ * @brief Конструктор класса сборки бинарной записи с заданными параметрами
  *
  * @param settings настройки записи текста настроек
  *

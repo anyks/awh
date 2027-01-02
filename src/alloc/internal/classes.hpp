@@ -387,10 +387,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Classes"
+				 * @brief Конструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Classes"
+				 * @brief Constructor of the class memory allocator namespace
 				 *
 				 * \~
 				 */

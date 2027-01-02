@@ -204,7 +204,7 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Spin"
+				 * @brief Конструктор класса Пространство имён распределителя памяти
 				 *
 				 * @note Стоит он ЗДЕСЬ, а не в файле кода, вопреки общему укладу модуля,
 				 *       и стоит намеренно: пометка `constexpr` требует тела на месте
@@ -219,7 +219,7 @@ namespace awh {
 				 *       записано, чем этот вид дефекта доказан
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Spin"
+				 * @brief Constructor of the class memory allocator namespace
 				 *
 				 * @note It is HERE, not in a code file, contrary to the module's general
 				 *       layout, and deliberately: the `constexpr` marker requires a body
@@ -264,12 +264,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Hold"
+				 * @brief Конструктор класса удержания замка на время жизни
 				 *
 				 * @param spin удерживаемый замок
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Hold"
+				 * @brief Constructor of the class lock holding for the lifetime
 				 *
 				 * @param spin lock to hold
 				 *
@@ -278,10 +278,10 @@ namespace awh {
 				__AWH_INLINE__ Hold(spin_t & spin) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Hold"
+				 * @brief Деструктор класса удержания замка на время жизни
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Hold"
+				 * @brief Destructor of the class lock holding for the lifetime
 				 *
 				 * \~
 				 */

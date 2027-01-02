@@ -571,10 +571,10 @@ namespace awh {
 						uint32_t delay;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры Настройки правки контейнера
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -611,10 +611,10 @@ namespace awh {
 						uint64_t number;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Edit"
+						 * @brief Конструктор структуры Накопленная правка оглавления
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Edit"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1263,20 +1263,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Editor"
+					 * @brief Конструктор класса правки контейнера на месте
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Editor"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Editor() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Editor"
+					 * @brief Деструктор класса правки контейнера на месте
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Editor"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

@@ -175,20 +175,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Server"
+					 * @brief Конструктор класса Пространство имён протокола Websocket
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Server"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Server() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Server"
+					 * @brief Деструктор класса Пространство имён протокола Websocket
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Server"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

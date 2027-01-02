@@ -253,7 +253,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::json::Reader::Settings::Settings() noexcept :
@@ -1632,7 +1632,7 @@ bool awh::codec::json::Reader::settings(const settings_t & settings) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор по умолчанию класса поточного чтения бинарной записи
  *
  */
 awh::codec::json::Reader::Reader() noexcept :
@@ -1647,7 +1647,7 @@ awh::codec::json::Reader::Reader() noexcept :
 	this->marking();
 }
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор класса поточного чтения бинарной записи с заданными параметрами
  *
  * @param settings настройки разбора текста
  *
@@ -3615,14 +3615,14 @@ bool awh::codec::json::Reader::parse(const char letter) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор структуры "Value"
+ * @brief Конструктор по умолчанию класса ссылки на значение документа
  *
  */
 awh::codec::json::Reader::Value::Value() noexcept :
 	kind(kind_t::NONE), modified(false) {}
 
 /**
- * @brief Конструктор структуры "Item"
+ * @brief Конструктор структуры Снятая единица проволочной записи
  *
  */
 awh::codec::json::Reader::Item::Item() noexcept :

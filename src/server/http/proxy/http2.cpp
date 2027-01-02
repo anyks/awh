@@ -1068,7 +1068,7 @@ bool awh::server::HttpProxy::Http2::data(const uint8_t * buffer, const size_t si
 	return this->queue(buffer, size, endStream, sid);
 }
 /**
- * @brief Конструктор класса "Http2"
+ * @brief Конструктор класса протокольного фронта соединения HTTP/2
  *
  * @param server фасад прокси-сервера
  * @param eid    идентификатор события соединения

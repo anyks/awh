@@ -169,14 +169,14 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Preferred_Address"
+ * @brief Конструктор структуры предпочтительного адреса сервера (RFC 9000 §18.2)
  *
  */
 awh::proto::quic::params::Preferred_Address::Preferred_Address() noexcept :
  ipv4Port(0), ipv6Port(0), ipv4{0}, ipv6{0}, resetToken{0} {}
 
 /**
- * @brief Конструктор структуры "Params"
+ * @brief Конструктор структуры общих параметров авторизации
  *
  */
 awh::proto::quic::params::Params::Params() noexcept :

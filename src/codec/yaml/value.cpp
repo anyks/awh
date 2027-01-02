@@ -3081,7 +3081,7 @@ awh::codec::yaml::Value & awh::codec::yaml::value_t::operator = (value_t && valu
 	return (* this);
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор по умолчанию класса ссылки на значение документа
  *
  */
 awh::codec::yaml::Value::Value() noexcept :
@@ -3877,7 +3877,7 @@ awh::codec::yaml::value_t awh::codec::yaml::Builder::finish() noexcept {
 	return result;
 }
 /**
- * @brief Конструктор класса "Builder"
+ * @brief Конструктор класса потоковой сборки владеющего значения ABC
  *
  */
 awh::codec::yaml::Builder::Builder() noexcept :

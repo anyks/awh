@@ -92,7 +92,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::args::Lexer::Settings::Settings() noexcept :
@@ -534,12 +534,12 @@ void awh::args::Lexer::settings(const settings_t & settings) noexcept {
 	this->_settings = settings;
 }
 /**
- * @brief Конструктор класса "Lexer"
+ * @brief Конструктор класса Разборщик параметров запуска и текстовых потоков
  *
  */
 awh::args::Lexer::Lexer() noexcept = default;
 /**
- * @brief Деструктор класса "Lexer"
+ * @brief Деструктор класса Разборщик параметров запуска и текстовых потоков
  *
  */
 awh::args::Lexer::~Lexer() noexcept = default;

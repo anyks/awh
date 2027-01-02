@@ -277,14 +277,14 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Hmac"
+					 * @brief Конструктор класса Схема авторизации подписью запроса HMAC (RFC 9421, HTTP Message Signatures)
 					 *
 					 * @param owner  сторона работы (клиент/сервер)
 					 * @param params общие параметры авторизации
 					 * @param crypto объект криптографии
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Hmac"
+					 * @brief Constructor of the class
 					 *
 					 * @param owner  side of the work (client/server)
 					 * @param params common parameters of the authorization
@@ -295,10 +295,10 @@ namespace awh {
 					explicit Hmac(const auth_t::owner_t owner, auth_t::params_t & params, const crypto_t * crypto) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Hmac"
+					 * @brief Деструктор класса Схема авторизации подписью запроса HMAC (RFC 9421, HTTP Message Signatures)
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Hmac"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

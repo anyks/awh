@@ -245,10 +245,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Keeper"
+				 * @brief Конструктор по умолчанию класса Шаблон распределителя укрытой памяти
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Keeper"
+				 * @brief Constructor by default
 				 *
 				 * \~
 				 */
@@ -269,10 +269,10 @@ namespace awh {
 				template <typename U>
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Keeper"
+				 * @brief Конструктор копирования: заводит копию (шаблон распределителя укрытой памяти)
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Keeper"
+				 * @brief Constructor (copy)
 				 *
 				 * \~
 				 */

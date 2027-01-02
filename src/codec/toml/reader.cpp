@@ -340,7 +340,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::toml::Reader::Settings::Settings() noexcept :
@@ -677,7 +677,7 @@ void awh::codec::toml::Reader::Names::Slot::release() noexcept {
 	this->state = FREE;
 }
 /**
- * @brief Конструктор структуры "Slot"
+ * @brief Конструктор структуры параметров передачи данных
  *
  */
 awh::codec::toml::Reader::Names::Slot::Slot() noexcept : state(FREE), kind(static_cast <kind_t> (0)), length(0), key{} {}
@@ -1035,12 +1035,12 @@ awh::codec::toml::Reader::Names & awh::codec::toml::Reader::Names::operator = (N
 	return (* this);
 }
 /**
- * @brief Конструктор класса "Names"
+ * @brief Конструктор по умолчанию класса Указатель родов объявленных имён читателя
  *
  */
 awh::codec::toml::Reader::Names::Names() noexcept : capacity(64), occupied(0), buried(0), slots(this->embedded), detached(false) {}
 /**
- * @brief Конструктор класса "Names"
+ * @brief Конструктор класса Указатель родов объявленных имён читателя с заданными параметрами
  *
  * @param names копируемый указатель имён
  *
@@ -1060,7 +1060,7 @@ awh::codec::toml::Reader::Names::Names(Names && names) noexcept : Names() {
 	(* this) = ::move(names);
 }
 /**
- * @brief Деструктор класса "Names"
+ * @brief Деструктор класса Указатель родов объявленных имён читателя
  *
  */
 awh::codec::toml::Reader::Names::~Names() noexcept {
@@ -5921,7 +5921,7 @@ void awh::codec::toml::Reader::reset() noexcept {
 	this->_errorLocation = location_t();
 }
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор по умолчанию класса поточного чтения бинарной записи
  *
  */
 awh::codec::toml::Reader::Reader() noexcept :
@@ -5934,7 +5934,7 @@ awh::codec::toml::Reader::Reader() noexcept :
  _error(error_t::NONE),
  _decoding(error_t::NONE) {}
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор класса поточного чтения бинарной записи с заданными параметрами
  *
  * @param settings настройки разбора текста настроек
  *
@@ -5952,13 +5952,13 @@ awh::codec::toml::Reader::Reader(const settings_t & settings) noexcept :
 }
 
 /**
- * @brief Конструктор структуры "Segment"
+ * @brief Конструктор структуры составной части имени ключа, собранная для выдачи
  *
  */
 awh::codec::toml::Reader::Segment::Segment() noexcept : naming(naming_t::BARE) {}
 
 /**
- * @brief Конструктор структуры "Item"
+ * @brief Конструктор структуры Снятая единица проволочной записи
  *
  */
 awh::codec::toml::Reader::Item::Item() noexcept :
@@ -5968,7 +5968,7 @@ awh::codec::toml::Reader::Item::Item() noexcept :
  radix(radix_t::DECIMAL), quoting(string_t::BASIC) {}
 
 /**
- * @brief Конструктор структуры "Pending"
+ * @brief Конструктор структуры имени, объявляемое разбираемой записью
  *
  * @param name    объявляемое полное имя
  * @param kind    род объявляемого имени

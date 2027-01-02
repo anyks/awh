@@ -141,13 +141,13 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Argument"
+ * @brief Конструктор по умолчанию структуры довода вызова либо значения ответа
  *
  */
 awh::proto::portmap::soap::Argument::Argument() noexcept :
  name{""}, value{""} {}
 /**
- * @brief Конструктор структуры "Argument"
+ * @brief Конструктор структуры довода вызова либо значения ответа с заданными параметрами
  *
  * @param name  название довода
  * @param value значение довода
@@ -157,7 +157,7 @@ awh::proto::portmap::soap::Argument::Argument(const string_view name, const stri
  name{name}, value{value} {}
 
 /**
- * @brief Конструктор структуры "Response"
+ * @brief Конструктор структуры ответа от удалённого сервера на запрос ICMP-клиента
  *
  */
 awh::proto::portmap::soap::Response::Response() noexcept : fault(false), code(0) {}

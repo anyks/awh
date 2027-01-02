@@ -2004,7 +2004,7 @@ void awh::unit::QuicClient::close(const uint64_t code, string_view reason) noexc
 	this->flush();
 }
 /**
- * @brief Конструктор класса "QuicClient"
+ * @brief Конструктор класса модуля клиента транспортного протокола QUIC
  *
  */
 awh::unit::QuicClient::QuicClient() noexcept :
@@ -2013,7 +2013,7 @@ awh::unit::QuicClient::QuicClient() noexcept :
  _targetPort(0), _marking(event::ecn_t::NOT_ECT), _family(event::family_t::IPV4),
  _ctx(0), _token{""}, _datagram{""}, _target(nullptr), _connection(nullptr) {}
 /**
- * @brief Деструктор класса "QuicClient"
+ * @brief Деструктор класса модуля клиента транспортного протокола QUIC
  *
  */
 awh::unit::QuicClient::~QuicClient() noexcept {

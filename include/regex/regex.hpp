@@ -794,20 +794,20 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "RegularExpression"
+			 * @brief Конструктор класса работы с регулярными выражениями
 			 *
 			 * \~english
-			 * @brief Constructor of the class "RegularExpression"
+			 * @brief Constructor of the class
 			 *
 			 * \~
 			 */
 			explicit RegularExpression() noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "RegularExpression"
+			 * @brief Деструктор класса работы с регулярными выражениями
 			 *
 			 * \~english
-			 * @brief Destructor of the class "RegularExpression"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */

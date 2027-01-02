@@ -216,13 +216,13 @@ namespace awh {
 					explicit Payload(const Payload & payload) noexcept;
 				public:
 					/**
-					 * @brief Конструктор класса "Payload"
+					 * @brief Конструктор структуры буфера полезной нагрузки
 					 *
 					 */
 					explicit Payload() noexcept;
 				public:
 					/**
-					 * @brief Деструктор класса "Payload"
+					 * @brief Деструктор структуры буфера полезной нагрузки
 					 *
 					 */
 					~Payload() noexcept = default;
@@ -248,12 +248,12 @@ namespace awh {
 					virtual void write(const payload_t & payload) const noexcept = 0;
 				public:
 					/**
-					 * @brief Конструктор класса "Sink"
+					 * @brief Конструктор класса Базовый абстрактный класс приёмник вывода логов
 					 *
 					 */
 					explicit Sink() noexcept = default;
 					/**
-					 * @brief Деструктор класса "Sink"
+					 * @brief Деструктор класса Базовый абстрактный класс приёмник вывода логов
 					 *
 					 */
 					virtual ~Sink() noexcept = default;
@@ -273,12 +273,12 @@ namespace awh {
 					void write(const payload_t & payload) const noexcept override;
 				public:
 					/**
-					 * @brief Конструктор класса "ConsoleSink"
+					 * @brief Конструктор класса приёмник вывода логов в консоль
 					 *
 					 */
 					explicit ConsoleSink() noexcept = default;
 					/**
-					 * @brief Деструктор класса "ConsoleSink"
+					 * @brief Деструктор класса приёмник вывода логов в консоль
 					 *
 					 */
 					virtual ~ConsoleSink() noexcept = default;
@@ -333,12 +333,12 @@ namespace awh {
 					void write(const payload_t & payload) const noexcept override;
 				public:
 					/**
-					 * @brief Конструктор класса "FileSink"
+					 * @brief Конструктор класса приёмник вывода логов в файл
 					 *
 					 */
 					explicit FileSink() noexcept;
 					/**
-					 * @brief Деструктор класса "FileSink"
+					 * @brief Деструктор класса приёмник вывода логов в файл
 					 *
 					 */
 					~FileSink() noexcept;
@@ -358,12 +358,12 @@ namespace awh {
 					void write(const payload_t & payload) const noexcept override;
 				public:
 					/**
-					 * @brief Конструктор класса "SyslogSink"
+					 * @brief Конструктор класса приёмник отправки логов в SysLog
 					 *
 					 */
 					explicit SyslogSink() noexcept = default;
 					/**
-					 * @brief Деструктор класса "SyslogSink"
+					 * @brief Деструктор класса приёмник отправки логов в SysLog
 					 *
 					 */
 					virtual ~SyslogSink() noexcept = default;
@@ -383,12 +383,12 @@ namespace awh {
 					void write(const payload_t & payload) const noexcept override;
 				public:
 					/**
-					 * @brief Конструктор класса "CallbackSink"
+					 * @brief Конструктор класса приёмник передачи логов в функцию обратного вызова
 					 *
 					 */
 					explicit CallbackSink() noexcept = default;
 					/**
-					 * @brief Деструктор класса "CallbackSink"
+					 * @brief Деструктор класса приёмник передачи логов в функцию обратного вызова
 					 *
 					 */
 					virtual ~CallbackSink() noexcept = default;
@@ -461,12 +461,12 @@ namespace awh {
 					function <void (const flag_t, string_view)> _callback;
 				public:
 					/**
-					 * @brief Конструктор класса "State"
+					 * @brief Конструктор структуры состояния буфера DATA
 					 *
 					 */
 					explicit State() noexcept;
 					/**
-					 * @brief Деструктор класса "State"
+					 * @brief Деструктор класса Пространство имён состояния модуля логирования
 					 *
 					 */
 					~State() noexcept;
@@ -636,7 +636,7 @@ namespace awh {
 				this->date = payload.date;
 			}
 			/**
-			 * @brief Конструктор класса "Payload"
+			 * @brief Конструктор структуры буфера полезной нагрузки
 			 *
 			 */
 			Payload::Payload() noexcept : flag(flag_t::NONE), text{""}, date{""} {}
@@ -1140,12 +1140,12 @@ namespace awh {
 				}
 			}
 			/**
-			 * @brief Конструктор класса "FileSink"
+			 * @brief Конструктор класса приёмник вывода логов в файл
 			 *
 			 */
 			FileSink::FileSink() noexcept : _pid(0), _fd(-1), _opened{""}, _size(0) {}
 			/**
-			 * @brief Деструктор класса "FileSink"
+			 * @brief Деструктор: закрываем дескриптор файла
 			 *
 			 */
 			FileSink::~FileSink() noexcept {
@@ -1509,7 +1509,7 @@ namespace awh {
 		 */
 		namespace {
 			/**
-			 * @brief Конструктор класса "State"
+			 * @brief Конструктор структуры состояния буфера DATA
 			 *
 			 */
 			State::State() noexcept :
@@ -1531,7 +1531,7 @@ namespace awh {
 				__awh_rebuild__(* this);
 			}
 			/**
-			 * @brief Деструктор класса "State"
+			 * @brief Деструктор: останавливает работу (пространство имён состояния модуля логирования)
 			 *
 			 */
 			State::~State() noexcept {

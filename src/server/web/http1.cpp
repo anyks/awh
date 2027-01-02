@@ -343,7 +343,7 @@ void awh::server::Web::Http1::read(const uint8_t * buffer, const size_t size) no
 	}
 }
 /**
- * @brief Конструктор класса "Http1"
+ * @brief Конструктор класса протокольного фронта соединения HTTP/1.1
  *
  * @param server фасад сервера WEB
  * @param eid    идентификатор события соединения
@@ -394,7 +394,7 @@ awh::server::Web::Http1::Http1(web_t & server, const event::id_t eid) noexcept :
 	}));
 }
 /**
- * @brief Деструктор класса "Http1"
+ * @brief Деструктор класса протокольного фронта соединения HTTP/1.1
  *
  */
 awh::server::Web::Http1::~Http1() noexcept = default;

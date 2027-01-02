@@ -200,7 +200,7 @@ const char * awh::codec::syslog::name(const severity_t severity) noexcept {
 }
 
 /**
- * @brief Конструктор структуры "Position"
+ * @brief Конструктор структуры положения в разбираемом тексте
  *
  */
 awh::codec::syslog::Position::Position() noexcept : codec::location_t(1, 1, 0) {}

@@ -42,7 +42,7 @@
 using namespace std;
 
 /**
- * @brief Конструктор класса "Engine"
+ * @brief Конструктор класса движка регулярных выражений
  *
  */
 awh::regex::Engine::Engine() noexcept : _error(error_t::NONE) {}
@@ -1146,7 +1146,7 @@ awh::regex::Expression::Expression() noexcept :
  ready(false), automatic(false),
  reversible(false), backtracking(false) {}
 /**
- * @brief Деструктор класса "Engine"
+ * @brief Деструктор класса движка регулярных выражений
  *
  */
 awh::regex::Engine::~Engine() noexcept = default;

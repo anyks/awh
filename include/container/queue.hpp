@@ -126,10 +126,10 @@ namespace awh {
 				size_t offset; // Смещение для чтения данных
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Range"
+				 * @brief Конструктор структуры диапазонов записей
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Range"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -157,10 +157,10 @@ namespace awh {
 				size_t records;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Max"
+				 * @brief Конструктор структуры параметров максимальных значений
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Max"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -377,12 +377,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Iterator"
+					 * @brief Конструктор класса Шаблон типа данных итератора
 					 *
 					 * @param ptr позиция в контейнере
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Iterator"
+					 * @brief Constructor of the class
 					 *
 					 * @param ptr position in the container
 					 *
@@ -589,12 +589,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Const_Iterator"
+					 * @brief Конструктор класса Шаблон типа данных итератора
 					 *
 					 * @param ptr позиция в контейнере
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Const_Iterator"
+					 * @brief Constructor of the class
 					 *
 					 * @param ptr position in the container
 					 *
@@ -1205,10 +1205,10 @@ namespace awh {
 			Queue(const Queue & queue) noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "Queue"
+			 * @brief Деструктор класса бинарной очереди
 			 *
 			 * \~english
-			 * @brief Destructor of the class "Queue"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */
@@ -1278,12 +1278,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "view"
+				 * @brief Конструктор класса Шаблон типа данных обёртки очереди
 				 *
 				 * @param queue обёртываемая очередь
 				 *
 				 * \~english
-				 * @brief Constructor of the class "view"
+				 * @brief Constructor of the class
 				 *
 				 * @param queue queue being wrapped
 				 *
@@ -1388,12 +1388,12 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "const_view"
+				 * @brief Конструктор класса Шаблон типа данных константной обёртки очереди
 				 *
 				 * @param queue обёртываемая очередь
 				 *
 				 * \~english
-				 * @brief Constructor of the class "const_view"
+				 * @brief Constructor of the class
 				 *
 				 * @param queue queue being wrapped
 				 *

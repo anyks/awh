@@ -473,10 +473,10 @@ namespace awh {
 				bool unpack(const void * buffer, const size_t size, error_t & error) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Header"
+				 * @brief Конструктор структуры Заголовок опознания контейнера
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Header"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */

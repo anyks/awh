@@ -833,10 +833,10 @@ namespace awh {
 				uint32_t record;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Location"
+				 * @brief Конструктор структуры положения в исходном тексте
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Location"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -924,11 +924,11 @@ namespace awh {
 				string_view name;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Field"
+				 * @brief Конструктор структуры поля записи
 				 *
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Field"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */

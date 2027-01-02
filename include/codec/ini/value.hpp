@@ -1353,10 +1353,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса Владеющее значение INI
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
@@ -1432,10 +1432,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Value"
+					 * @brief Деструктор класса Владеющее значение INI
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Value"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -1700,20 +1700,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Builder"
+					 * @brief Конструктор класса Потоковая сборка владеющего значения
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Builder"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Builder() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Builder"
+					 * @brief Деструктор класса Потоковая сборка владеющего значения
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Builder"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

@@ -218,7 +218,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор класса "PortAllocator"
+			 * @brief Конструктор класса Инкапсулируем внутренние классы в пространство имён
 			 *
 			 */
 			explicit PortAllocator() noexcept = default;
@@ -304,7 +304,7 @@ namespace {
 		// Буфер для хранения данных
 		uint8_t buffer[AWH_MTU_UDP_IPV4_PAYLOAD_SIZE];
 		/**
-		 * @brief Конструктор структуры "Cache"
+		 * @brief Конструктор структуры Инкапсулируем статические параметры локального кэша в пространство имён
 		 *
 		 */
 		explicit Cache() noexcept :
@@ -449,7 +449,7 @@ bool awh::server::Socks5::Origin::operator == (const Origin & other) const noexc
 	}
 }
 /**
- * @brief Конструктор класса "Origin"
+ * @brief Конструктор класса идентификатора сессии клиента, работающего через прокси
  *
  */
 awh::server::Socks5::Origin::Origin() noexcept : type(net::type_t::NONE) {};
@@ -503,14 +503,14 @@ size_t awh::server::Socks5::Origin_Hash::operator()(const origin_t & id) const n
 }
 
 /**
- * @brief Конструктор структуры "Peer"
+ * @brief Конструктор структуры состояния сессии WebSocket
  *
  */
 awh::server::Socks5::Peer::Peer() noexcept :
  sid(0), eid(0), did(0), frames{""} {}
 
 /**
- * @brief Конструктор структуры "UDP_Server"
+ * @brief Конструктор структуры для хранения информации о UDP-серверах
  *
  */
 awh::server::Socks5::UDP_Server::UDP_Server() noexcept :
@@ -6032,7 +6032,7 @@ void awh::server::Socks5::setAlias(string_view addr, const uint16_t intPort, str
 	}
 }
 /**
- * @brief Конструктор класса "Socks5"
+ * @brief Конструктор класса Пространство имён протоколов
  *
  */
 awh::server::Socks5::Socks5() noexcept : _targetType(event::type_t::STREAM), _targetProtocol(event::protocol_t::TCP) {
@@ -6061,7 +6061,7 @@ awh::server::Socks5::Socks5() noexcept : _targetType(event::type_t::STREAM), _ta
 	this->_unit->server.on <void (const pid_t, const uint8_t *, const size_t)> ("cluster_message", &server::socks5_t::messageCluster, this, _1, _2, _3);
 }
 /**
- * @brief Конструктор класса "Socks5"
+ * @brief Конструктор класса Пространство имён сервера с заданными параметрами
  *
  * @param dns объект DNS-резолвера
  *
@@ -6092,7 +6092,7 @@ awh::server::Socks5::Socks5(unit::dns_t * dns) noexcept : server_t(dns), _target
 	this->_unit->server.on <void (const pid_t, const uint8_t *, const size_t)> ("cluster_message", &server::socks5_t::messageCluster, this, _1, _2, _3);
 }
 /**
- * @brief Деструктор класса "Socks5"
+ * @brief Деструктор класса Пространство имён протоколов
  *
  */
 awh::server::Socks5::~Socks5() noexcept = default;

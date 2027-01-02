@@ -423,7 +423,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Context"
+ * @brief Конструктор структуры контекста разбора и сборки
  *
  */
 awh::proto::http::proxy::Server::Context::Context() noexcept :
@@ -434,7 +434,7 @@ awh::proto::http::proxy::Server::Context::Context() noexcept :
  uri{""}, host{""}, body{""}, methodName{""} {}
 
 /**
- * @brief Конструктор структуры "Parsed_Request"
+ * @brief Конструктор структуры разобранного запроса в очереди конвейера
  *
  */
 awh::proto::http::proxy::Server::Parsed_Request::Parsed_Request() noexcept :
@@ -2238,7 +2238,7 @@ size_t awh::proto::http::proxy::Server::parseResponse(const void * buffer, const
 	return consumed;
 }
 /**
- * @brief Конструктор класса "Server"
+ * @brief Конструктор класса сервера
  *
  */
 awh::proto::http::proxy::Server::Server() noexcept :
@@ -2258,7 +2258,7 @@ awh::proto::http::proxy::Server::Server() noexcept :
 	this->_auth.type(auth_t::type_t::BASIC);
 }
 /**
- * @brief Деструктор класса "Server"
+ * @brief Деструктор класса сервера
  *
  */
 awh::proto::http::proxy::Server::~Server() noexcept = default;

@@ -111,7 +111,7 @@ namespace awh {
 				}
 			public:
 				/**
-				 * @brief Конструктор класса "Impl"
+				 * @brief Конструктор класса тела якоря сервиса времени
 				 *
 				 * @param transport транспорт обмена с сервисом времени
 				 * @param trusted   сертификаты цепочки сервиса в кодировке DER
@@ -170,7 +170,7 @@ namespace awh {
 			return this->_impl->anchor.check(message, size, signature);
 		}
 		/**
-		 * @brief Конструктор класса "Tsa"
+		 * @brief Конструктор класса Якорь срока жизни на сервисе меток времени RFC 3161
 		 *
 		 * @param transport функция обмена с сервисом времени
 		 * @param trusted   сертификаты цепочки сервиса в кодировке DER
@@ -178,7 +178,7 @@ namespace awh {
 		 */
 		Tsa::Tsa(const transport_t & transport, const vector <vector <uint8_t>> & trusted) noexcept : _impl(make_unique <impl_t> (transport, trusted)) {}
 		/**
-		 * @brief Деструктор класса "Tsa"
+		 * @brief Деструктор класса Якорь срока жизни на сервисе меток времени RFC 3161
 		 *
 		 */
 		Tsa::~Tsa() noexcept = default;

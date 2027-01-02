@@ -153,10 +153,10 @@ namespace awh {
 					event::protocol_t protocol;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Listener"
+					 * @brief Конструктор структуры Параметры слушателя сервера
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Listener"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1207,10 +1207,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Web"
+				 * @brief Конструктор класса сервера для работы с WEB (HTTP)
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Web"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
@@ -1231,10 +1231,10 @@ namespace awh {
 				explicit Web(const tls::coder::id_t cts) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Web"
+				 * @brief Деструктор класса сервера для работы с WEB (HTTP)
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Web"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

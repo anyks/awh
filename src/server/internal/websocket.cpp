@@ -422,7 +422,7 @@ bool awh::server::websocketParseFrames(proto::websocket::server_t & codec, proto
 	return result;
 }
 /**
- * @brief Конструктор класса "WebsocketSession"
+ * @brief Конструктор класса общей серверной Websocket-сессии
  *
  */
 awh::server::WebsocketSession::WebsocketSession() noexcept = default;

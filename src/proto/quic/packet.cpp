@@ -148,7 +148,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Header"
+ * @brief Конструктор класса HTTP-заголовка
  *
  */
 awh::proto::quic::packet::Header::Header() noexcept :

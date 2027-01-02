@@ -165,10 +165,10 @@ namespace awh {
 				bool hidden;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Shelter"
+				 * @brief Конструктор структуры сведений о состоявшейся защите памяти склада
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Shelter"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -379,10 +379,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Handle"
+					 * @brief Конструктор по умолчанию класса рукояти тайны
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Handle"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
@@ -413,12 +413,12 @@ namespace awh {
 					Handle(Handle && handle) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Handle"
+					 * @brief Конструктор перемещения: заводит объект переносом (рукояти тайны)
 					 *
 					 * @param plain открытый текст тайны
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Handle"
+					 * @brief Constructor (move)
 					 *
 					 * @param plain an open text of a secret
 					 *
@@ -427,10 +427,10 @@ namespace awh {
 					explicit Handle(buffer_t && plain) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Handle"
+					 * @brief Деструктор класса рукояти тайны
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Handle"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -769,7 +769,7 @@ namespace awh {
 			Vault(const Vault &) = delete;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Vault"
+			 * @brief Конструктор класса склада тайн
 			 *
 			 * @note Склад заводится СТРОГИМ умолчанием: не сумев запретить подкачку своей
 			 *       памяти, он отвечает отказом, а не работает молча слабее обещанного.
@@ -790,7 +790,7 @@ namespace awh {
 			 * @param threading вид многопоточности склада
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Vault"
+			 * @brief Constructor of the class
 			 *
 			 * @note A vault is started by a STRICT default: not having managed to forbid a swap of its
 			 *      memory, it answers by a refusal, and not works silently weaker than promised.
@@ -815,10 +815,10 @@ namespace awh {
 			explicit Vault(const alloc::secrecy_t secrecy = alloc::secrecy_t::STRICT, const threading_t threading = threading_t::SHARED) noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "Vault"
+			 * @brief Деструктор класса склада тайн
 			 *
 			 * \~english
-			 * @brief Destructor of the class "Vault"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */

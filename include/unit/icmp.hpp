@@ -130,10 +130,10 @@ namespace awh {
 					net::addr_t * address;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Response"
+					 * @brief Конструктор структуры ответа от удалённого сервера на запрос ICMP-клиента
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Response"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -169,10 +169,10 @@ namespace awh {
 					unique_ptr <net::addr_t> source;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Client"
+					 * @brief Конструктор структуры для управления состоянием ICMP-клиента
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Client"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -209,10 +209,10 @@ namespace awh {
 					uint64_t timestamp;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Transfer"
+					 * @brief Конструктор структуры для управления передачей данных при выполнении запросов ICMP
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Transfer"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -633,20 +633,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "ICMP"
+				 * @brief Конструктор класса ICMP-клиента
 				 *
 				 * \~english
-				 * @brief Constructor of the class "ICMP"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit ICMP() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "ICMP"
+				 * @brief Деструктор класса ICMP-клиента
 				 *
 				 * \~english
-				 * @brief Destructor of the class "ICMP"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

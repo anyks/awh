@@ -1432,12 +1432,12 @@ awh::event::id_t awh::unit::Client::issue(const event::family_t family, const ev
 	return result;
 }
 /**
- * @brief Конструктор класса "Client"
+ * @brief Конструктор структуры для управления состоянием ICMP-клиента
  *
  */
 awh::unit::Client::Client() noexcept : unit_t() {}
 /**
- * @brief Деструктор класса "Client"
+ * @brief Деструктор структуры для управления состоянием NTP-клиента
  *
  */
 awh::unit::Client::~Client() noexcept {

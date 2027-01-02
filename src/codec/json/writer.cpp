@@ -120,7 +120,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 codec::json::Writer::Settings::Settings() noexcept :
@@ -1631,7 +1631,7 @@ bool codec::json::Writer::settings(const settings_t & settings) noexcept {
 	return true;
 }
 /**
- * @brief Конструктор класса "Writer"
+ * @brief Конструктор по умолчанию класса сборки бинарной записи
  *
  */
 codec::json::Writer::Writer() noexcept :
@@ -1639,7 +1639,7 @@ codec::json::Writer::Writer() noexcept :
  _started(false), _separated(false),
  _error(error_t::NONE), _taken(0) {}
 /**
- * @brief Конструктор класса "Writer"
+ * @brief Конструктор класса сборки бинарной записи с заданными параметрами
  *
  * @param settings настройки записи текста
  *

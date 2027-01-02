@@ -130,10 +130,10 @@ namespace awh {
 				bool indefinite;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Item"
+				 * @brief Конструктор структуры Снятая единица проволочной записи
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Item"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */

@@ -68,7 +68,7 @@ namespace awh {
 			this->_held.store(0, std::memory_order_release);
 		}
 		/**
-		 * @brief Конструктор класса "Hold"
+		 * @brief Конструктор класса удержания замка на время жизни
 		 *
 		 * @param spin удерживаемый замок
 		 *
@@ -78,7 +78,7 @@ namespace awh {
 			this->_spin.acquire();
 		}
 		/**
-		 * @brief Деструктор класса "Hold"
+		 * @brief Деструктор класса удержания замка на время жизни
 		 *
 		 */
 		__AWH_INLINE__ hold_t::~Hold() noexcept {

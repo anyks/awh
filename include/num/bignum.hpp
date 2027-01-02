@@ -3331,10 +3331,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор по умолчанию класса длинного числа произвольной разрядности
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor by default
 			 *
 			 * \~
 			 */
@@ -3370,7 +3370,7 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @details Конструктор объявлен явным, чтобы строка никогда не приводилась
 			 *          к числу неявно и не участвовала в разрешении перегрузок операторов.
@@ -3378,7 +3378,7 @@ namespace awh {
 			 * @param text строка числа для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @details The constructor is declared explicit so that a string is never cast
 			 *          to a number implicitly and does not take part in the overload resolution of the operators.
@@ -3390,12 +3390,12 @@ namespace awh {
 			explicit BigNum(const char * text) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param text строка числа для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param text string of the number to set
 			 *
@@ -3404,12 +3404,12 @@ namespace awh {
 			explicit BigNum(const string & text) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param text строка числа для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param text string of the number to set
 			 *
@@ -3419,12 +3419,12 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3451,12 +3451,12 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3465,12 +3465,12 @@ namespace awh {
 			BigNum(const char num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3479,12 +3479,12 @@ namespace awh {
 			BigNum(const signed char num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3493,12 +3493,12 @@ namespace awh {
 			BigNum(const unsigned char num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3507,12 +3507,12 @@ namespace awh {
 			BigNum(const short num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3521,12 +3521,12 @@ namespace awh {
 			BigNum(const unsigned short num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3535,12 +3535,12 @@ namespace awh {
 			BigNum(const int num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3549,12 +3549,12 @@ namespace awh {
 			BigNum(const unsigned int num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3563,12 +3563,12 @@ namespace awh {
 			BigNum(const long num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3577,12 +3577,12 @@ namespace awh {
 			BigNum(const unsigned long num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3591,12 +3591,12 @@ namespace awh {
 			BigNum(const long long num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3605,12 +3605,12 @@ namespace awh {
 			BigNum(const unsigned long long num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3619,12 +3619,12 @@ namespace awh {
 			BigNum(const float num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3633,12 +3633,12 @@ namespace awh {
 			BigNum(const double num) noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BigNum"
+			 * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
 			 *
 			 * @param num значение для установки
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BigNum"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param num value to set
 			 *
@@ -3727,10 +3727,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "BigNum"
+			 * @brief Деструктор класса длинного числа произвольной разрядности
 			 *
 			 * \~english
-			 * @brief Destructor of the class "BigNum"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */

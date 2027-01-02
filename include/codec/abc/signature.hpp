@@ -420,20 +420,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Merkle"
+					 * @brief Конструктор класса дерева свёрток по кадрам контейнера
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Merkle"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Merkle() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Merkle"
+					 * @brief Деструктор класса дерева свёрток по кадрам контейнера
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Merkle"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -460,10 +460,10 @@ namespace awh {
 				vector <uint8_t> signature;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Sign"
+				 * @brief Конструктор структуры Снятые сведения о подписи контейнера
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Sign"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */

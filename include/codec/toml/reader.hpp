@@ -371,10 +371,10 @@ namespace awh {
 						encoding_t encoding;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры настройки разбора текста
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -447,10 +447,10 @@ namespace awh {
 						naming_t naming;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Segment"
+						 * @brief Конструктор структуры составной части имени ключа, собранная для выдачи
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Segment"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -504,10 +504,10 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Item"
+						 * @brief Конструктор структуры события разбора, собранное для выдачи
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Item"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -546,14 +546,14 @@ namespace awh {
 						string name;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Pending"
+						 * @brief Конструктор структуры имени, объявляемое разбираемой записью
 						 *
 						 * @param name    объявляемое полное имя
 						 * @param kind    род объявляемого имени
 						 * @param implied признак того, что имя заведено исподволь
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Pending"
+						 * @brief Constructor of the structure
 						 *
 						 * @param name    full name being declared
 						 * @param kind    kind of the name being declared
@@ -987,10 +987,10 @@ namespace awh {
 							public:
 								/**
 								 * \~russian
-								 * @brief Конструктор структуры "Slot"
+								 * @brief Конструктор структуры Слот указателя имён
 								 *
 								 * \~english
-								 * @brief Constructor of the structure "Slot"
+								 * @brief Constructor of the structure
 								 *
 								 * \~
 								 */
@@ -1143,20 +1143,20 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Names"
+							 * @brief Конструктор по умолчанию класса Указатель родов объявленных имён читателя
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Names"
+							 * @brief Constructor by default
 							 *
 							 * \~
 							 */
 							explicit Names() noexcept;
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Names"
+							 * @brief Конструктор класса Указатель родов объявленных имён читателя с заданными параметрами
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Names"
+							 * @brief Constructor with the specified parameters
 							 *
 							 * \~
 							 */
@@ -1173,10 +1173,10 @@ namespace awh {
 							Names(Names && names) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор класса "Names"
+							 * @brief Деструктор класса Указатель родов объявленных имён читателя
 							 *
 							 * \~english
-							 * @brief Destructor of the class "Names"
+							 * @brief Destructor of the class
 							 *
 							 * \~
 							 */
@@ -2101,22 +2101,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор по умолчанию класса потокового чтения текста настроек TOML
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор класса потокового чтения текста настроек TOML с заданными параметрами
 					 *
 					 * @param settings настройки разбора текста настроек
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a settings text
 					 *

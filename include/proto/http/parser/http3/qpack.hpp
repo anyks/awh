@@ -711,12 +711,12 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "DynamicTable"
+							 * @brief Конструктор класса динамической таблицы QPACK с абсолютной индексацией (RFC 9204 §3.2)
 							 *
 							 * @param capacity начальная ёмкость таблицы
 							 *
 							 * \~english
-							 * @brief Constructor of the class "DynamicTable"
+							 * @brief Constructor of the class
 							 *
 							 * @param capacity initial capacity of the table
 							 *
@@ -725,10 +725,10 @@ namespace awh {
 							explicit DynamicTable(const uint64_t capacity = 0) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор класса "DynamicTable"
+							 * @brief Деструктор класса динамической таблицы QPACK с абсолютной индексацией (RFC 9204 §3.2)
 							 *
 							 * \~english
-							 * @brief Destructor of the class "DynamicTable"
+							 * @brief Destructor of the class
 							 *
 							 * \~
 							 */
@@ -836,10 +836,10 @@ namespace awh {
 								string_view value;
 								/**
 								 * \~russian
-								 * @brief Конструктор структуры "Slice"
+								 * @brief Конструктор структуры среза декодированного поля
 								 *
 								 * \~english
-								 * @brief Constructor of the structure "Slice"
+								 * @brief Constructor of the structure
 								 *
 								 * \~
 								 */
@@ -1308,13 +1308,13 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Decoder"
+							 * @brief Конструктор класса декодера QPACK
 							 *
 							 * @param maxCapacity верхняя граница ёмкости динамической таблицы
 							 * @param maxBlocked  число потоков, которым разрешено ожидать пополнения таблицы
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Decoder"
+							 * @brief Constructor of the class
 							 *
 							 * @param maxCapacity upper boundary of the capacity of the dynamic table
 							 * @param maxBlocked  number of the streams which are allowed to wait for a replenishment of the table
@@ -1324,10 +1324,10 @@ namespace awh {
 							explicit Decoder(const uint64_t maxCapacity = proto::QPACK_TABLE_CAPACITY, const uint64_t maxBlocked = proto::QPACK_BLOCKED_STREAMS) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор класса "Decoder"
+							 * @brief Деструктор класса декодера QPACK
 							 *
 							 * \~english
-							 * @brief Destructor of the class "Decoder"
+							 * @brief Destructor of the class
 							 *
 							 * \~
 							 */
@@ -2012,13 +2012,13 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Encoder"
+							 * @brief Конструктор класса кодера QPACK
 							 *
 							 * @param maxCapacity верхняя граница ёмкости динамической таблицы
 							 * @param maxBlocked  число потоков, которым разрешено ожидать пополнения таблицы
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Encoder"
+							 * @brief Constructor of the class
 							 *
 							 * @param maxCapacity upper boundary of the capacity of the dynamic table
 							 * @param maxBlocked  number of the streams which are allowed to wait for a replenishment of the table
@@ -2028,10 +2028,10 @@ namespace awh {
 							explicit Encoder(const uint64_t maxCapacity = 0, const uint64_t maxBlocked = 0) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор класса "Encoder"
+							 * @brief Деструктор класса кодера QPACK
 							 *
 							 * \~english
-							 * @brief Destructor of the class "Encoder"
+							 * @brief Destructor of the class
 							 *
 							 * \~
 							 */

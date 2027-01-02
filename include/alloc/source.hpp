@@ -308,10 +308,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Source"
+				 * @brief Деструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Source"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */
@@ -609,10 +609,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "SystemSource"
+				 * @brief Конструктор класса системного источника страниц
 				 *
 				 * \~english
-				 * @brief Constructor of the class "SystemSource"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */

@@ -1051,6 +1051,9 @@ def check_file(path, lines, members, report, fixes=None):
         # голый вид конструктора/деструктора без имени типа (§7.2.2)
         if re.match(r"^\s*\*\s*@brief\s+(?:Конструктор|Деструктор|Constructor|Destructor)\s*$", line):
             report(path, n, "ERROR", "§7.2", "@brief конструктора/деструктора без типа — Конструктор класса/структуры \"Имя\" (Constructor of the class/structure \"Name\")")
+        # заглушка «Конструктор класса/структуры "Имя"» — имя уже в сигнатуре (§7.2.2)
+        if re.match(r'^\s*\*\s*@brief\s+(?:Конструктор|Деструктор)\s+(?:класса|структуры)\s+"[^"]+"\s*$', line) or re.match(r'^\s*\*\s*@brief\s+(?:Constructor|Destructor) of the (?:class|structure)\s+"[^"]+"\s*$', line):
+            report(path, n, "ERROR", "§7.2", "@brief конструктора/деструктора заглушкой «класса/структуры \"Имя\"» — осмысленное описание вида и темы из классового @brief и тела")
         code, in_block = strip_comments_strings(line, in_block)
         # Вне тела определения местных лямбд нет: набор прошлого тела не должен
         # укрывать голый системный вызов в следующем определении.

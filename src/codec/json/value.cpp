@@ -2419,7 +2419,7 @@ awh::codec::json::value_t & awh::codec::json::Value::operator = (value_t && valu
 	return (* this);
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор по умолчанию класса ссылки на значение документа
  *
  */
 awh::codec::json::Value::Value() noexcept :
@@ -3112,7 +3112,7 @@ awh::codec::json::value_t awh::codec::json::Builder::finish() noexcept {
 	return result;
 }
 /**
- * @brief Конструктор класса "Builder"
+ * @brief Конструктор класса потоковой сборки владеющего значения ABC
  *
  */
 awh::codec::json::Builder::Builder() noexcept :

@@ -2743,7 +2743,7 @@ uint32_t awh::codec::syslog::Reader::version() const noexcept {
 	return this->_version;
 }
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор по умолчанию класса поточного чтения бинарной записи
  *
  */
 awh::codec::syslog::Reader::Reader() noexcept :
@@ -2754,7 +2754,7 @@ awh::codec::syslog::Reader::Reader() noexcept :
  _index(0), _block(0), _offset(0),
  _record(0), _version(0), _priority(0) {}
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор класса поточного чтения бинарной записи с заданными параметрами
  *
  * @param settings настройки разбора текста
  *
@@ -2765,7 +2765,7 @@ awh::codec::syslog::Reader::Reader(const settings_t & settings) noexcept : Reade
 }
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::syslog::Reader::Settings::Settings() noexcept :

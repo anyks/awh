@@ -89,10 +89,10 @@ namespace awh {
 			const void * const * frames;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Holding"
+			 * @brief Конструктор структуры Сведения об удерживаемом прикладным кодом блоке
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Holding"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */

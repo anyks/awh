@@ -234,10 +234,10 @@ namespace awh {
 						separator_t separator;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры настройки записи текста разметки
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -302,10 +302,10 @@ namespace awh {
 						vector <string> names;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Opened"
+						 * @brief Конструктор структуры записи открытого узла разметки
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Opened"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -327,10 +327,10 @@ namespace awh {
 						string prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Scope"
+						 * @brief Конструктор структуры связывания префикса с пространством имён при записи
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Scope"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1193,22 +1193,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор по умолчанию класса записи текста разметки
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Writer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор класса записи текста разметки с заданными параметрами
 					 *
 					 * @param settings настройки записи текста разметки
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the writing of a markup text
 					 *
@@ -1217,10 +1217,10 @@ namespace awh {
 					explicit Writer(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Writer"
+					 * @brief Деструктор класса записи текста разметки
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Writer"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

@@ -899,10 +899,10 @@ namespace awh {
 				string_view name;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Part"
+				 * @brief Конструктор структуры составной части имени ключа
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Part"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -926,10 +926,10 @@ namespace awh {
 				uint16_t year;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Date"
+				 * @brief Конструктор структуры даты без времени
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Date"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -987,10 +987,10 @@ namespace awh {
 				uint32_t nanosecond;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Time"
+				 * @brief Конструктор структуры времени без даты
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Time"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -1084,10 +1084,10 @@ namespace awh {
 				int32_t offset;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Stamp"
+				 * @brief Конструктор структуры отметки времени
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Stamp"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -1158,10 +1158,10 @@ namespace awh {
 				string_view text;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Content"
+				 * @brief Конструктор структуры значения пары либо перечня
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Content"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -1229,10 +1229,10 @@ namespace awh {
 				string_view text;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Comment"
+				 * @brief Конструктор структуры примечания текста настроек
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Comment"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */

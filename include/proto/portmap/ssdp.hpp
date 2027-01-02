@@ -316,10 +316,10 @@ namespace awh {
 					string location;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Response"
+					 * @brief Конструктор структуры разобранного сообщения договора
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Response"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */

@@ -150,7 +150,7 @@ namespace driver {
 			}
 		public:
 			/**
-			 * @brief Конструктор класса "Scope_Exit"
+			 * @brief Конструктор класса Шаблон RAII-обёртки для гарантированного освобождения ресурса
 			 *
 			 * @param fn функция освобождения ресурса
 			 *
@@ -167,7 +167,7 @@ namespace driver {
 			 */
 			Scope_Exit & operator = (const Scope_Exit &) = delete;
 			/**
-			 * @brief Деструктор класса "Scope_Exit"
+			 * @brief Деструктор класса Шаблон RAII-обёртки для гарантированного освобождения ресурса
 			 *
 			 */
 			~Scope_Exit() noexcept {
@@ -315,12 +315,12 @@ namespace driver {
 			}
 		public:
 			/**
-			 * @brief Конструктор класса "Zstd"
+			 * @brief Конструктор класса хранителя контекстов Zstandard
 			 *
 			 */
 			Zstd() noexcept : _decompress(nullptr), _oneshot(nullptr) {}
 			/**
-			 * @brief Деструктор класса "Zstd"
+			 * @brief Деструктор класса хранителя контекстов Zstandard
 			 *
 			 */
 			~Zstd() noexcept {
@@ -3499,27 +3499,27 @@ namespace driver {
 };
 
 /**
- * @brief Конструктор структуры "BufferDeflate"
+ * @brief Конструктор структуры буфера контекстов Deflate
  *
  */
 awh::compressor::Block::BufferDeflate::BufferDeflate() noexcept :
  compress(nullptr), decompress(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Takeover"
+ * @brief Конструктор структуры переиспользования контекста компрессии/декомпрессии
  *
  */
 awh::compressor::Block::Takeover::Takeover() noexcept :
  compress(false), decompress(false) {}
 
 /**
- * @brief Конструктор структуры "Window"
+ * @brief Конструктор структуры окон flow control соединения
  *
  */
 awh::compressor::Block::Window::Window() noexcept : wbits(0) {}
 
 /**
- * @brief Конструктор структуры "Deflate"
+ * @brief Конструктор структуры параметров движка Deflate
  *
  */
 awh::compressor::Block::Deflate::Deflate() noexcept : wbits(0) {}
@@ -4994,7 +4994,7 @@ template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Block::decompress(
  */
 template __AWH_SHARED_TEMPLATE_EXPORT__ void awh::compressor::Block::decompress(const void *, const size_t, const method_t, vector <uint8_t> &, const size_t) const noexcept;
 /**
- * @brief Конструктор класса "Block"
+ * @brief Конструктор класса блочной (one-shot) компрессии/декомпрессии данных
  *
  */
 awh::compressor::Block::Block() noexcept :
@@ -5020,7 +5020,7 @@ awh::compressor::Block::Block() noexcept :
 	this->_zlib.wbits = static_cast <int16_t> (MAX_WBITS);
 }
 /**
- * @brief Деструктор класса "Block"
+ * @brief Деструктор класса блочной (one-shot) компрессии/декомпрессии данных
  *
  */
 awh::compressor::Block::~Block() noexcept {

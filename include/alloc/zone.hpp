@@ -298,20 +298,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "ZoneCapture"
+				 * @brief Конструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Constructor of the class "ZoneCapture"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit ZoneCapture() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "ZoneCapture"
+				 * @brief Деструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Destructor of the class "ZoneCapture"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

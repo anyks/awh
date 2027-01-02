@@ -251,7 +251,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::ini::Document::Settings::Settings() noexcept :
@@ -4078,7 +4078,7 @@ bool awh::codec::ini::Document::prune(const string & path) noexcept {
 	return whole.graft(* this);
 }
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор по умолчанию класса дерева документа
  *
  */
 awh::codec::ini::Document::Document() noexcept :
@@ -4097,7 +4097,7 @@ awh::codec::ini::Document::Document() noexcept :
 	this->settings(settings_t());
 }
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор класса дерева документа с заданными параметрами
  *
  * @param settings настройки дерева настроек
  *
@@ -4110,7 +4110,7 @@ awh::codec::ini::Document::Document(const settings_t & settings) noexcept :
 }
 
 /**
- * @brief Конструктор структуры "Record"
+ * @brief Конструктор структуры Собранное событие разбора
  *
  */
 awh::codec::ini::Document::Record::Record() noexcept :
@@ -4118,7 +4118,7 @@ awh::codec::ini::Document::Record::Record() noexcept :
  kind(kind_t::NONE), placement(placement_t::OWN), section(0) {}
 
 /**
- * @brief Конструктор структуры "Section"
+ * @brief Конструктор структуры раздела разобранного текста настроек
  *
  */
 awh::codec::ini::Document::Section::Section() noexcept : declared(false) {}

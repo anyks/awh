@@ -521,10 +521,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Small_Vector"
+					 * @brief Конструктор класса вектора с малым инлайн-хранилищем (small buffer optimization)
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Small_Vector"
+					 * @brief Constructor of the class of a vector with small inline storage (small buffer optimization)
 					 *
 					 * \~
 					 */
@@ -532,10 +532,10 @@ namespace awh {
 					 _size(0), _cap(N), _data(reinterpret_cast <T *> (this->_storage)) {}
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Small_Vector"
+					 * @brief Деструктор: уничтожаем элемент
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Small_Vector"
+					 * @brief Destructor: destroys the stored elements and frees the heap storage
 					 *
 					 * \~
 					 */

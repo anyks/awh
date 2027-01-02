@@ -2979,7 +2979,7 @@ awh::codec::json::Document::Value::operator [] <char> (const char) const noexcep
 template __AWH_SHARED_TEMPLATE_EXPORT__ typename std::enable_if <std::is_same <char, char>::value, awh::codec::json::Document::value_t>::type
 awh::codec::json::Document::operator [] <char> (const char) const noexcept;
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор по умолчанию класса дерева документа
  *
  */
 awh::codec::json::Document::Document() noexcept :
@@ -3009,7 +3009,7 @@ awh::codec::json::Document::Document() noexcept :
 	this->_nesting.reserve(NESTING);
 }
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор класса дерева документа с заданными параметрами
  *
  * @param settings настройки разбора документа
  *
@@ -3044,20 +3044,20 @@ awh::codec::json::Document::Document(const settings_t & settings) noexcept :
 }
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::json::Document::Settings::Settings() noexcept :
  numbers(number_t::NATIVE), duplicates(duplicate_t::ERROR) {}
 
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор по умолчанию класса ссылки на значение документа
  *
  */
 awh::codec::json::Document::Value::Value() noexcept :
  _index(NO_INDEX), _stamp(0), _bound(0), _doc(nullptr) {}
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор класса ссылки на значение документа с заданными параметрами
  *
  * @param doc   документ, которому принадлежит узел
  * @param index номер узла в перечне узлов документа

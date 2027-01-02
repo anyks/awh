@@ -216,10 +216,10 @@ namespace awh {
 					struct sigaction sigsegv;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Events"
+					 * @brief Конструктор по умолчанию структуры событий сигналов
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Events"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
@@ -301,10 +301,10 @@ namespace awh {
 					SignalHandlerPointer sigsegv;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Events"
+					 * @brief Конструктор по умолчанию структуры событий сигналов
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Events"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
@@ -512,20 +512,20 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Signals"
+			 * @brief Конструктор класса работы с сигналами
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Signals"
+			 * @brief Constructor of the class
 			 *
 			 * \~
 			 */
 			explicit Signals() noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "Signals"
+			 * @brief Деструктор класса работы с сигналами
 			 *
 			 * \~english
-			 * @brief Destructor of the class "Signals"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */

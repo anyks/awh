@@ -39,21 +39,21 @@
 awh::alloc::Guard::record_t * const awh::alloc::Guard::_tomb = reinterpret_cast <awh::alloc::Guard::record_t *> (static_cast <uintptr_t> (1));
 
 /**
- * @brief Конструктор структуры "State"
+ * @brief Конструктор структуры состояния буфера DATA
  *
  */
 awh::alloc::Guard::State::State() noexcept :
  live(0), sealed(0), taken(0), given(0) {}
 
 /**
- * @brief Конструктор структуры "Record"
+ * @brief Конструктор структуры Собранное событие разбора
  *
  */
 awh::alloc::Guard::Record::Record() noexcept :
  block(nullptr), base(nullptr), span(0), size(0), sealed(false), queue(nullptr) {}
 
 /**
- * @brief Конструктор класса "Guard"
+ * @brief Конструктор класса заслонов
  *
  */
 awh::alloc::Guard::Guard() noexcept :
@@ -861,14 +861,14 @@ void awh::alloc::Guard::adopt() noexcept {
 }
 
 /**
- * @brief Конструктор структуры "State"
+ * @brief Конструктор структуры состояния буфера DATA
  *
  */
 awh::alloc::Quarantine::State::State() noexcept :
  held(0), bytes(0), passed(0), spoiled(0), culprit(nullptr), offset(0) {}
 
 /**
- * @brief Конструктор класса "Quarantine"
+ * @brief Конструктор класса карантина освобождённой памяти
  *
  */
 awh::alloc::Quarantine::Quarantine() noexcept :

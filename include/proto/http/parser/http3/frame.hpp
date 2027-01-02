@@ -174,10 +174,10 @@ namespace awh {
 						uint64_t value;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Setting"
+						 * @brief Конструктор структуры параметра SETTINGS (идентификатор + значение)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Setting"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -199,10 +199,10 @@ namespace awh {
 						uint64_t length;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Header"
+						 * @brief Конструктор структуры разобранного заголовка кадра (RFC 9114 §7.1)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Header"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -224,10 +224,10 @@ namespace awh {
 						string_view block;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Push_Promise"
+						 * @brief Конструктор структуры полезной нагрузки PUSH_PROMISE (RFC 9114 §7.2.5)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Push_Promise"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -251,10 +251,10 @@ namespace awh {
 						string_view value;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Priority_Update"
+						 * @brief Конструктор структуры полезной нагрузки PRIORITY_UPDATE (RFC 9218 §7.2)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Priority_Update"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */

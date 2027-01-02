@@ -652,7 +652,7 @@ namespace awh {
 			}
 		public:
 			/**
-			 * @brief Конструктор класса "State"
+			 * @brief Конструктор структуры состояния буфера DATA
 			 *
 			 */
 			explicit State() noexcept :
@@ -662,7 +662,7 @@ namespace awh {
 			 cipher(crypto_t::cipher_t::NONE),
 			 event(crypto_t::event_t::NONE) {}
 			/**
-			 * @brief Деструктор класса "State"
+			 * @brief Деструктор класса Пространство имён AWH
 			 *
 			 */
 			~State() noexcept {
@@ -719,7 +719,7 @@ namespace awh {
 					}
 				public:
 					/**
-					 * @brief Конструктор класса "Record"
+					 * @brief Конструктор структуры Собранное событие разбора
 					 *
 					 */
 					explicit Record() noexcept :
@@ -775,12 +775,12 @@ namespace awh {
 			}
 		public:
 			/**
-			 * @brief Конструктор класса "Keyring"
+			 * @brief Конструктор класса Касс полного определения непрозрачной связки ключей подписи
 			 *
 			 */
 			explicit Keyring() noexcept : checking(false), name{""} {}
 			/**
-			 * @brief Деструктор класса "Keyring"
+			 * @brief Деструктор: очищает касс полного определения непрозрачной связки ключей подписи
 			 *
 			 * @details Ключи освобождаются здесь по тому же доводу, что и ключ RSA: владеет
 			 *          ими эта структура, и освобождение, вынесенное наружу, держалось бы на
@@ -809,13 +809,13 @@ namespace awh {
 			crypto_t::key_type_t type;
 		public:
 			/**
-			 * @brief Конструктор класса "Key_RSA"
+			 * @brief Конструктор класса полного определения непрозрачного контекста ключа RSA
 			 *
 			 */
 			explicit Key_RSA() noexcept :
 			 type(crypto_t::key_type_t::NONE) {}
 			/**
-			 * @brief Деструктор класса "Key_RSA"
+			 * @brief Деструктор: очищает полного определения непрозрачного контекста ключа RSA
 			 *
 			 * @details Секретные составляющие ключа затираются здесь: владеет им эта
 			 *          структура, и затирание, вынесенное наружу, держалось бы на том,
@@ -2131,7 +2131,7 @@ namespace driver {
 };
 
 /**
- * @brief Конструктор структуры "Params_RSA"
+ * @brief Конструктор структуры параметров RSA
  *
  */
 awh::Crypto::Params_RSA::Params_RSA() noexcept :
@@ -10036,7 +10036,7 @@ bool awh::Crypto::verifyFinalize(const vector <uint8_t> & signature) noexcept {
 	return outcome;
 }
 /**
- * @brief Конструктор класса "Crypto"
+ * @brief Конструктор структуры фрейма CRYPTO (RFC 9000 §19.6)
  *
  */
 awh::Crypto::Crypto() noexcept : _keyring(nullptr) {
@@ -10098,7 +10098,7 @@ awh::Crypto::Crypto() noexcept : _keyring(nullptr) {
 	}
 }
 /**
- * @brief Деструктор класса "Crypto"
+ * @brief Деструктор класса криптографии
  *
  */
 awh::Crypto::~Crypto() noexcept {

@@ -1104,10 +1104,10 @@ namespace awh {
 					uint32_t slot;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Change"
+					 * @brief Конструктор структуры Запись журнала изменений ячеек захвата
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Change"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1137,10 +1137,10 @@ namespace awh {
 					uint8_t bytes[0x100];
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Table"
+					 * @brief Конструктор структуры Таблица принадлежности значений байта классу символов
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Table"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1178,10 +1178,10 @@ namespace awh {
 					const uint8_t * bytes;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Lookup"
+					 * @brief Конструктор структуры Разрешение таблицы принадлежности байтов классу символов
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Lookup"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1221,10 +1221,10 @@ namespace awh {
 					uint32_t cell;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Remark"
+					 * @brief Конструктор структуры Изменение отметки атомарной группы
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Remark"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1272,10 +1272,10 @@ namespace awh {
 					uint32_t number;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Frame"
+					 * @brief Конструктор структуры Кадр исполняемого рекурсивного вызова подвыражения
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Frame"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1391,10 +1391,10 @@ namespace awh {
 					uint32_t cell;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Point"
+					 * @brief Конструктор структуры Точка возврата исполнения программы
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Point"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -2600,20 +2600,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Backtrack"
+				 * @brief Конструктор класса исполнения регулярного выражения с возвратом
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Backtrack"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Backtrack() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Backtrack"
+				 * @brief Деструктор класса исполнения регулярного выражения с возвратом
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Backtrack"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

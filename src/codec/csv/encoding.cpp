@@ -1431,7 +1431,7 @@ void awh::codec::csv::Decoder::reset() noexcept {
 		this->_encoding = encoding_t::NONE;
 }
 /**
- * @brief Конструктор класса "Decoder"
+ * @brief Конструктор класса приведения исходного текста настроек к кодировке UTF-8
  *
  */
 awh::codec::csv::Decoder::Decoder() noexcept :

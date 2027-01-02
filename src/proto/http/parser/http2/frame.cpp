@@ -188,41 +188,41 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Setting"
+ * @brief Конструктор структуры Пространство имён framing-слоя HTTP/2 (RFC 9113 §4-6): разбор и сборка фреймов
  *
  */
 awh::proto::http::h2::frame::Setting::Setting() noexcept :
  id(setting_t::HEADER_TABLE_SIZE), value(0) {}
 
 /**
- * @brief Конструктор структуры "Data"
+ * @brief Конструктор структуры полезной нагрузки DATA (RFC 9113 §6.1), padding уже снят
  *
  */
 awh::proto::http::h2::frame::Data::Data() noexcept : endStream(false), data{""} {}
 
 /**
- * @brief Конструктор структуры "Priority"
+ * @brief Конструктор структуры полезной нагрузки PRIORITY (RFC 9113 §6.3)
  *
  */
 awh::proto::http::h2::frame::Priority::Priority() noexcept :
  exclusive(false), weight(0), streamDep(0) {}
 
 /**
- * @brief Конструктор структуры "Goaway"
+ * @brief Конструктор структуры полезной нагрузки GOAWAY (RFC 9113 §6.8)
  *
  */
 awh::proto::http::h2::frame::Goaway::Goaway() noexcept :
  code(error_t::NO_ERROR), lastStreamId(0), debugData{""} {}
 
 /**
- * @brief Конструктор структуры "Header"
+ * @brief Конструктор класса HTTP-заголовка
  *
  */
 awh::proto::http::h2::frame::Header::Header() noexcept :
  type(frame_t::DATA), flags(flag::NONE), length(0), streamId(0) {}
 
 /**
- * @brief Конструктор структуры "Headers"
+ * @brief Конструктор структуры полезной нагрузки HEADERS (RFC 9113 §6.2), padding уже снят
  *
  */
 awh::proto::http::h2::frame::Headers::Headers() noexcept :
@@ -234,7 +234,7 @@ awh::proto::http::h2::frame::Headers::Headers() noexcept :
  block{""} {}
 
 /**
- * @brief Конструктор структуры "Push_Promise"
+ * @brief Конструктор структуры полезной нагрузки PUSH_PROMISE (RFC 9113 §6.6), padding уже снят
  *
  */
 awh::proto::http::h2::frame::Push_Promise::Push_Promise() noexcept :

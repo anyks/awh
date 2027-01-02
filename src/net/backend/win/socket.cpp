@@ -202,7 +202,7 @@ namespace {
 	 */
 	struct Muted_State : public lock_state_t <MutexType> {
 		/**
-		 * @brief Конструктор структуры "Muted_State"
+		 * @brief Конструктор структуры состояния блокировок, погашенное при заведении
 		 *
 		 */
 		explicit Muted_State() noexcept {
@@ -391,7 +391,7 @@ namespace {
 	 */
 	const struct Winsock {
 		/**
-		 * @brief Конструктор структуры "Winsock"
+		 * @brief Конструктор структуры Подъём средств сокетов системы на загрузке слоя
 		 *
 		 */
 		explicit Winsock() noexcept {

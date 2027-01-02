@@ -1095,10 +1095,10 @@ namespace awh {
 					bool operator != (const Value & value) const noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса Владеющее значение CSV
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
@@ -1147,10 +1147,10 @@ namespace awh {
 					explicit Value(const document_t & document) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Value"
+					 * @brief Деструктор класса Владеющее значение CSV
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Value"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -1372,20 +1372,20 @@ namespace awh {
 					void reset() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Builder"
+					 * @brief Конструктор класса потоковой сборки владеющего значения CSV
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Builder"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Builder() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Builder"
+					 * @brief Деструктор класса потоковой сборки владеющего значения CSV
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Builder"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

@@ -519,7 +519,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор класса "Parts"
+			 * @brief Конструктор класса массива частей адреса постоянной ёмкости
 			 *
 			 */
 			explicit Parts() noexcept : _count(0) {}
@@ -601,7 +601,7 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор класса "Words"
+			 * @brief Конструктор класса массива слов IPv6-адреса постоянной ёмкости
 			 *
 			 */
 			explicit Words() noexcept : _count(0), _items{} {}
@@ -1654,7 +1654,7 @@ namespace {
 		bool ipv4; // Строка способна оказаться IPv4-адресом
 		bool ipv6; // Строка способна оказаться IPv6-адресом
 		/**
-		 * @brief Конструктор структуры "Marks"
+		 * @brief Конструктор структуры Таблица принадлежности символов алфавитам разновидностей адреса
 		 *
 		 */
 		explicit Marks() noexcept :
@@ -1963,7 +1963,7 @@ const uint8_t & awh::Network_Address::Buffer::operator [] (const size_t index) c
 	return this->_data[index];
 }
 /**
- * @brief Конструктор структуры "Buffer"
+ * @brief Конструктор структуры бинарного буфера адреса постоянной ёмкости
  *
  */
 awh::Network_Address::Buffer::Buffer() noexcept : _size(0), _data{0} {}
@@ -6629,13 +6629,13 @@ awh::Network_Address & awh::Network_Address::operator = (const array <uint8_t, 1
 	return (* this);
 }
 /**
- * @brief Конструктор класса "Network_Address"
+ * @brief Конструктор класса для работы с сетевыми адресами
  *
  */
 awh::Network_Address::Network_Address() noexcept :
  _type(type_t::NONE), _strict(false) {}
 /**
- * @brief Деструктор класса "Network_Address"
+ * @brief Деструктор класса для работы с сетевыми адресами
  *
  */
 awh::Network_Address::~Network_Address() noexcept {}

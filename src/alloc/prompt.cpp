@@ -139,7 +139,7 @@ namespace {
 				}
 			public:
 				/**
-				 * @brief Конструктор класса "Silence"
+				 * @brief Конструктор класса снятия эха у терминала
 				 *
 				 */
 				explicit Silence() noexcept : _muted(false), _tty(-1) {
@@ -195,7 +195,7 @@ namespace {
 				 */
 				Silence & operator = (const Silence &) = delete;
 				/**
-				 * @brief Деструктор класса "Silence"
+				 * @brief Деструктор: возвращаем прежние настройки терминала
 				 *
 				 */
 				~Silence() noexcept {

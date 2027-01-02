@@ -352,7 +352,7 @@ namespace ntp {
 		// Отметки времени в долях секунды для передачи
 		uint32_t transmitedTimeStampSecFrac;
 		/**
-		 * @brief Конструктор структуры "Packet"
+		 * @brief Конструктор класса активного пакета при выполнении DNS-запросов
 		 *
 		 */
 		explicit Packet() noexcept :
@@ -653,7 +653,7 @@ void awh::unit::NTP::Servers::push(const net::addr_t * server) noexcept {
 	}
 }
 /**
- * @brief Конструктор класса "Servers"
+ * @brief Конструктор класса для управления списком NTP-серверов
  *
  */
 awh::unit::NTP::Servers::Servers() noexcept :
@@ -661,7 +661,7 @@ awh::unit::NTP::Servers::Servers() noexcept :
  _initializedIPv4(false), _initializedIPv6(false) {}
 
 /**
- * @brief Конструктор структуры "Client"
+ * @brief Конструктор структуры для управления состоянием ICMP-клиента
  *
  */
 awh::unit::NTP::Client::Client() noexcept :
@@ -670,7 +670,7 @@ awh::unit::NTP::Client::Client() noexcept :
  eid(0), source(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Transfer"
+ * @brief Конструктор структуры для управления передачей данных при выполнении запросов ICMP
  *
  */
 awh::unit::NTP::Transfer::Transfer() noexcept :
@@ -2054,7 +2054,7 @@ bool awh::unit::NTP::sync(const version_t version) noexcept {
 	return false;
 }
 /**
- * @brief Конструктор класса "NTP"
+ * @brief Конструктор класса NTP-клиента
  *
  */
 awh::unit::NTP::NTP() noexcept : unit_t(), _addr() {
@@ -2084,7 +2084,7 @@ awh::unit::NTP::NTP() noexcept : unit_t(), _addr() {
 	this->_client.servers.init();
 }
 /**
- * @brief Деструктор класса "NTP"
+ * @brief Деструктор класса NTP-клиента
  *
  */
 awh::unit::NTP::~NTP() noexcept {

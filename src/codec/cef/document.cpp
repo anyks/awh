@@ -2277,12 +2277,12 @@ awh::codec::cef::writer_t::settings_t awh::codec::cef::Document::writing() const
 	return this->_writer.settings();
 }
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор по умолчанию класса дерева документа
  *
  */
 awh::codec::cef::Document::Document() noexcept : _error(error_t::NONE) {}
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор класса дерева документа с заданными параметрами
  *
  * @param settings настройки разбора документа
  *

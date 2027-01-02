@@ -62,7 +62,7 @@ namespace {
 		// Сокращённые и полные названия месяцев (Jan/January ...)
 		vector <std::pair <string, string>> nameMonths;
 		/**
-		 * @brief Конструктор структуры "Params"
+		 * @brief Конструктор структуры общих параметров авторизации
 		 *
 		 */
 		explicit Params() noexcept :
@@ -116,7 +116,7 @@ namespace {
 		// Индекс первого символа группы (относительно начала анализируемого текста)
 		ssize_t begin;
 		/**
-		 * @brief Конструктор структуры "Match"
+		 * @brief Конструктор структуры одной группы совпадения (полуинтервал [begin, end) в тексте)
 		 *
 		 */
 		explicit Match() noexcept : end(-1), begin(-1) {}
@@ -205,12 +205,12 @@ namespace {
 			}
 		public:
 			/**
-			 * @brief Конструктор структуры "Matches"
+			 * @brief Конструктор структуры списка групп совпадения
 			 *
 			 */
 			explicit Matches() noexcept : _count(0) {}
 			/**
-			 * @brief Конструктор структуры "Matches"
+			 * @brief Конструктор структуры списка групп совпадения
 			 *
 			 * @param count количество групп совпадения в списке
 			 *
@@ -2313,7 +2313,7 @@ namespace ambient {
 			int32_t offsets[SIZE];
 		public:
 			/**
-			 * @brief Конструктор класса "Cache"
+			 * @brief Конструктор класса запомненных смещений временной зоны окружения
 			 *
 			 */
 			explicit Cache() noexcept :
@@ -2522,7 +2522,7 @@ namespace ambient {
 };
 
 /**
- * @brief Конструктор структуры "DateTime"
+ * @brief Конструктор структуры параметров даты и времени
  *
  */
 awh::Chrono::DateTime::DateTime() noexcept :
@@ -14511,7 +14511,7 @@ string awh::Chrono::strip(string_view date, string_view format1, string_view for
 	return "";
 }
 /**
- * @brief Конструктор класса "Chrono"
+ * @brief Конструктор класса модуля Chrono
  *
  */
 awh::Chrono::Chrono() noexcept :

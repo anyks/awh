@@ -236,10 +236,10 @@ namespace awh {
 						malformed_t malformed;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры Настройки записи текста
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -915,22 +915,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор по умолчанию класса для записи текста в формате JSON
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Writer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор класса для записи текста в формате JSON с заданными параметрами
 					 *
 					 * @param settings настройки записи текста
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the writing of a text
 					 *
@@ -939,10 +939,10 @@ namespace awh {
 					explicit Writer(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Writer"
+					 * @brief Деструктор класса для записи текста в формате JSON
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Writer"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

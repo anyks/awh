@@ -125,10 +125,10 @@ namespace awh {
 						uint32_t value;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Setting"
+						 * @brief Конструктор структуры Пространство имён framing-слоя HTTP/2 (RFC 9113 §4-6): разбор и сборка фреймов
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Setting"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -150,10 +150,10 @@ namespace awh {
 						string_view data;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Data"
+						 * @brief Конструктор структуры полезной нагрузки DATA (RFC 9113 §6.1), padding уже снят
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Data"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -177,10 +177,10 @@ namespace awh {
 						uint32_t streamDep;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Priority"
+						 * @brief Конструктор структуры полезной нагрузки PRIORITY (RFC 9113 §6.3)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Priority"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -204,10 +204,10 @@ namespace awh {
 						string_view debugData;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Goaway"
+						 * @brief Конструктор структуры полезной нагрузки GOAWAY (RFC 9113 §6.8)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Goaway"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -233,10 +233,10 @@ namespace awh {
 						uint32_t streamId;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Header"
+						 * @brief Конструктор структуры разобранного заголовка фрейма (RFC 9113 §4.1)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Header"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -268,10 +268,10 @@ namespace awh {
 						string_view block;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Headers"
+						 * @brief Конструктор структуры полезной нагрузки HEADERS (RFC 9113 §6.2), padding уже снят
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Headers"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -295,10 +295,10 @@ namespace awh {
 						string_view block;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Push_Promise"
+						 * @brief Конструктор структуры полезной нагрузки PUSH_PROMISE (RFC 9113 §6.6), padding уже снят
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Push_Promise"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */

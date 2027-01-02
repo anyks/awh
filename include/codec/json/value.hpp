@@ -1772,10 +1772,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса владеющего значения JSON
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
@@ -2063,10 +2063,10 @@ namespace awh {
 					Value(Value && value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Value"
+					 * @brief Деструктор класса владеющего значения JSON
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Value"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -2452,20 +2452,20 @@ namespace awh {
 					value_t finish() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Builder"
+					 * @brief Конструктор класса потоковой сборки владеющего значения JSON
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Builder"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Builder() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Builder"
+					 * @brief Деструктор класса потоковой сборки владеющего значения JSON
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Builder"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

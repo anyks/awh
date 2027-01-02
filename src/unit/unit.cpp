@@ -808,7 +808,7 @@ void awh::unit::Unit::interception(const event::mode_t mode) noexcept {
 	}
 }
 /**
- * @brief Конструктор класса "Unit"
+ * @brief Конструктор класса базового модуля
  *
  */
 awh::unit::Unit::Unit() noexcept :
@@ -840,7 +840,7 @@ awh::unit::Unit::Unit() noexcept :
 	::__awh_count_refs__.fetch_add(1, memory_order_relaxed);
 }
 /**
- * @brief Деструктор класса "Unit"
+ * @brief Деструктор класса базового модуля
  *
  */
 awh::unit::Unit::~Unit() noexcept {

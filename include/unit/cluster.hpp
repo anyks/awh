@@ -233,10 +233,10 @@ namespace awh {
 					event::id_t cid;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Worker"
+					 * @brief Конструктор структуры воркера
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Worker"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -283,10 +283,10 @@ namespace awh {
 					uint16_t restarts;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Rebirth"
+					 * @brief Конструктор структуры хранения параметров возрождения процессов
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Rebirth"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1809,20 +1809,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Cluster"
+				 * @brief Конструктор класса узла кластера
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Cluster"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Cluster() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Cluster"
+				 * @brief Деструктор класса узла кластера
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Cluster"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

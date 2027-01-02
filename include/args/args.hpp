@@ -266,10 +266,10 @@ namespace awh {
 					char delimiter;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Settings"
+					 * @brief Конструктор структуры Настройки сбора параметров запуска
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Settings"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1101,20 +1101,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Args"
+				 * @brief Конструктор класса Параметры запуска приложения
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Args"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Args() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Args"
+				 * @brief Деструктор класса Параметры запуска приложения
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Args"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

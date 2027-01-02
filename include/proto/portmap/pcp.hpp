@@ -363,10 +363,10 @@ namespace awh {
 					vector <uint8_t> data;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Option"
+					 * @brief Конструктор структуры дополнения запроса
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Option"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -422,10 +422,10 @@ namespace awh {
 					uint8_t external[ADDRESS_SIZE];
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Request"
+					 * @brief Конструктор структуры запроса к маршрутизатору
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Request"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -495,10 +495,10 @@ namespace awh {
 					uint8_t external[ADDRESS_SIZE];
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Response"
+					 * @brief Конструктор структуры ответа маршрутизатора
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Response"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */

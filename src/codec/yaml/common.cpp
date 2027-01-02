@@ -2115,13 +2115,13 @@ awh::codec::yaml::encoding_t awh::codec::yaml::encoding(const string_view text) 
 }
 
 /**
- * @brief Конструктор структуры "Location"
+ * @brief Конструктор по умолчанию структуры Положение в исходном тексте, общее у всех кодеков рамки
  *
  */
 awh::codec::yaml::Location::Location() noexcept : depth(0) {}
 
 /**
- * @brief Конструктор структуры "Stamp"
+ * @brief Конструктор структуры отметки времени
  *
  */
 awh::codec::yaml::Stamp::Stamp() noexcept :
@@ -2131,7 +2131,7 @@ awh::codec::yaml::Stamp::Stamp() noexcept :
  year(0), nanoseconds(0) {}
 
 /**
- * @brief Конструктор структуры "Numeric"
+ * @brief Конструктор структуры числа, разобранное из записи своей
  *
  */
 awh::codec::yaml::Numeric::Numeric() noexcept :

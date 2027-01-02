@@ -959,22 +959,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор по умолчанию класса сообщения системного журнала, удерживаемого целиком
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор класса сообщения системного журнала, удерживаемого целиком с заданными параметрами
 					 *
 					 * @param settings настройки дерева настроек
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the settings tree
 					 *
@@ -983,10 +983,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Document"
+					 * @brief Деструктор класса сообщения системного журнала, удерживаемого целиком
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Document"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

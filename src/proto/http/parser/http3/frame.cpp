@@ -31,22 +31,22 @@ using namespace std;
 using namespace awh;
 
 /**
- * @brief Конструктор структуры "Setting"
+ * @brief Конструктор структуры Пространство имён framing-слоя HTTP/2 (RFC 9113 §4-6): разбор и сборка фреймов
  *
  */
 awh::proto::http::h3::frame::Setting::Setting() noexcept : id(0), value(0) {}
 /**
- * @brief Конструктор структуры "Header"
+ * @brief Конструктор класса HTTP-заголовка
  *
  */
 awh::proto::http::h3::frame::Header::Header() noexcept : type(0), length(0) {}
 /**
- * @brief Конструктор структуры "Push_Promise"
+ * @brief Конструктор структуры полезной нагрузки PUSH_PROMISE (RFC 9113 §6.6), padding уже снят
  *
  */
 awh::proto::http::h3::frame::Push_Promise::Push_Promise() noexcept : pushId(0), block{} {}
 /**
- * @brief Конструктор структуры "Priority_Update"
+ * @brief Конструктор структуры полезной нагрузки PRIORITY_UPDATE (RFC 9218 §7.2)
  *
  */
 awh::proto::http::h3::frame::Priority_Update::Priority_Update() noexcept : push(false), id(0), value{} {}

@@ -38,26 +38,26 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Конструктор структуры "Domain_Name_System"
+ * @brief Конструктор структуры для хранения параметров DNS-резолвера
  *
  */
 awh::Client::Domain_Name_System::Domain_Name_System() noexcept :
  id(0), alive(15000), client(nullptr) {}
 	
 /**
- * @brief Конструктор структуры "Identifier"
+ * @brief Конструктор структуры идентификаторов клиента
  *
  */
 awh::Client::Identifier::Identifier() noexcept : eid(0), ctl(0) {}
 
 /**
- * @brief Конструктор структуры "SCTP"
+ * @brief Конструктор структуры параметров протокола SCTP
  *
  */
 awh::Client::SCTP::SCTP() noexcept : fin(false), rx(0), tx(0), stream(0) {}
 
 /**
- * @brief Конструктор структуры "Params"
+ * @brief Конструктор структуры общих параметров авторизации
  *
  */
 awh::Client::Params::Params() noexcept :
@@ -3383,7 +3383,7 @@ awh::event::id_t awh::Client::init(const event::family_t family, const event::ty
 	return this->_id.eid;
 }
 /**
- * @brief Конструктор класса "Client"
+ * @brief Конструктор структуры для управления состоянием ICMP-клиента
  *
  */
 awh::Client::Client() noexcept :
@@ -3444,7 +3444,7 @@ awh::Client::Client() noexcept :
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", static_cast <void (client_t::*)(const event::id_t, const string &)> (&client_t::message), this, _1, _2);
 }
 /**
- * @brief Конструктор класса "Client"
+ * @brief Конструктор класса клиента с заданными параметрами
  *
  * @param dns объект DNS-резолвера
  *
@@ -3539,7 +3539,7 @@ awh::Client::Client(unit::dns_t * dns) noexcept :
 	}
 }
 /**
- * @brief Конструктор класса "Client"
+ * @brief Конструктор класса клиента с заданными параметрами
  *
  * @param ctl идентификатор контекста безопасности
  *
@@ -3617,7 +3617,7 @@ awh::Client::Client(const tls::coder::id_t ctl) noexcept :
 	this->_unit->quic.on <void (const event::id_t, const string &)> ("datagram", static_cast <void (client_t::*)(const event::id_t, const string &)> (&client_t::message), this, _1, _2);
 }
 /**
- * @brief Конструктор класса "Client"
+ * @brief Конструктор класса клиента с заданными параметрами
  *
  * @param ctl идентификатор контекста безопасности
  * @param dns объект DNS-резолвера
@@ -3728,7 +3728,7 @@ awh::Client::Client(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept :
 	}
 }
 /**
- * @brief Деструктор класса "Client"
+ * @brief Деструктор структуры для управления состоянием NTP-клиента
  *
  */
 awh::Client::~Client() noexcept {

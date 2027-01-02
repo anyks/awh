@@ -288,7 +288,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Keys"
+ * @brief Конструктор структуры ключей защиты пакетов одного направления (RFC 9001 §5.1)
  *
  */
 awh::proto::quic::crypto::Keys::Keys() noexcept : suite(suite_t::AES_128_GCM_SHA256) {}
@@ -353,7 +353,7 @@ awh::proto::quic::crypto::Keys & awh::proto::quic::crypto::Keys::operator = (Key
 	return * this;
 }
 /**
- * @brief Деструктор структуры "Keys"
+ * @brief Деструктор структуры ключей защиты пакетов одного направления (RFC 9001 §5.1)
  *
  */
 awh::proto::quic::crypto::Keys::~Keys() noexcept {

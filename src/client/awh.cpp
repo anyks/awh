@@ -86,7 +86,7 @@ namespace {
 				this->_locker.reset();
 			}
 			/**
-			 * @brief Конструктор класса "WaitGuard"
+			 * @brief Конструктор класса Вспомогательные типы синхронного обмена
 			 *
 			 * @param mtx состояние блокировки
 			 *
@@ -96,7 +96,7 @@ namespace {
 				this->lock();
 			}
 			/**
-			 * @brief Деструктор класса "WaitGuard"
+			 * @brief Деструктор: освобождаем блокировку
 			 *
 			 */
 			~WaitGuard() noexcept {
@@ -160,7 +160,7 @@ struct awh::client::Awh::Sync {
 	// Указатель на выполняющий обмен клиент
 	web_t * handle;
 	/**
-	 * @brief Конструктор структуры "Sync"
+	 * @brief Конструктор структуры единого клиента AWH
 	 *
 	 * @param method         метод запроса
 	 * @param target         цель запроса
@@ -176,7 +176,7 @@ struct awh::client::Awh::Sync {
 };
 
 /**
- * @brief Конструктор структуры "Permessage"
+ * @brief Конструктор структуры активации компрессии/декомпрессии Websocket
  *
  */
 awh::client::Awh::Permessage::Permessage() noexcept : encode(false), decode(false) {}
@@ -192,7 +192,7 @@ bool awh::client::Awh::Response::ok() const noexcept {
 	return ((this->error == 0) && (this->code >= 200) && (this->code < 300));
 }
 /**
- * @brief Конструктор класса "Response"
+ * @brief Конструктор структуры ответа от удалённого сервера на запрос ICMP-клиента
  *
  */
 awh::client::Awh::Response::Response() noexcept :
@@ -1842,7 +1842,7 @@ bool awh::client::Awh::sendMessage(const uint64_t sid, const void * buffer, cons
 	return ((this->_websocket != nullptr) ? this->_websocket->sendMessage(sid, buffer, size, text) : false);
 }
 /**
- * @brief Конструктор класса "Awh"
+ * @brief Конструктор класса единого сервера AWH
  *
  */
 awh::client::Awh::Awh() noexcept :
@@ -1876,7 +1876,7 @@ awh::client::Awh::Awh(const tls::coder::id_t ctl, unit::dns_t * dns) noexcept : 
 	this->_dns = dns;
 }
 /**
- * @brief Деструктор класса "Awh"
+ * @brief Деструктор класса единого сервера AWH
  *
  */
 awh::client::Awh::~Awh() noexcept = default;

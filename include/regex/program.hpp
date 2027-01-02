@@ -836,10 +836,10 @@ namespace awh {
 			};
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Instruction"
+			 * @brief Конструктор структуры Инструкция программы регулярного выражения
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Instruction"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */

@@ -110,7 +110,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Mapping"
+ * @brief Конструктор структуры перенаправления порта
  *
  */
 awh::unit::Portmap::Mapping::Mapping() noexcept :
@@ -119,13 +119,13 @@ awh::unit::Portmap::Mapping::Mapping() noexcept :
  remoteHost{""}, description{""}, internalClient{""} {}
 
 /**
- * @brief Конструктор структуры "Exchange"
+ * @brief Конструктор структуры обмена по одному договору перенаправления
  *
  */
 awh::unit::Portmap::Exchange::Exchange() noexcept : waiting(false), attempt(0), eid(0) {}
 
 /**
- * @brief Конструктор структуры "Epoch"
+ * @brief Конструктор структуры отсчёта времени работы маршрутизатора
  *
  */
 awh::unit::Portmap::Epoch::Epoch() noexcept : filled(false), value(0), stamp(0) {}
@@ -3686,7 +3686,7 @@ void awh::unit::Portmap::callback(const callback_t & callback) noexcept {
 	this->_callback.set("mappings", callback);
 }
 /**
- * @brief Конструктор класса "Portmap"
+ * @brief Конструктор класса модуля перенаправления портов
  *
  */
 awh::unit::Portmap::Portmap() noexcept :
@@ -3698,7 +3698,7 @@ awh::unit::Portmap::Portmap() noexcept :
  _control{""}, _service{""}, _location{""},
  _parser(awh::proto::http::direct_t::RESPONSE), _address(nullptr) {}
 /**
- * @brief Деструктор класса "Portmap"
+ * @brief Деструктор класса модуля перенаправления портов
  *
  */
 awh::unit::Portmap::~Portmap() noexcept {

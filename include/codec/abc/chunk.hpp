@@ -333,10 +333,10 @@ namespace awh {
 				compressor::method_t method;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Chunk"
+				 * @brief Конструктор структуры Снятые сведения о кадре
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Chunk"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -596,10 +596,10 @@ namespace awh {
 						compressor::method_t numeric;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры Настройки укладки кадра
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -800,20 +800,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Packer"
+					 * @brief Конструктор класса укладки и снятия кадра
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Packer"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Packer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Packer"
+					 * @brief Деструктор класса укладки и снятия кадра
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Packer"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

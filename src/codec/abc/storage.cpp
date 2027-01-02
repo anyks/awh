@@ -1055,14 +1055,14 @@ awh::codec::abc::error_t awh::codec::abc::Storage::error() const noexcept {
 	return this->_error;
 }
 /**
- * @brief Конструктор класса "Storage"
+ * @brief Конструктор класса хранения контейнера в файле
  *
  */
 awh::codec::abc::Storage::Storage() noexcept :
  _opened(false), _length(0),
  _sync(sync_t::FULL), _error(error_t::NONE) {}
 /**
- * @brief Деструктор класса "Storage"
+ * @brief Деструктор класса хранения контейнера в файле
  *
  */
 awh::codec::abc::Storage::~Storage() noexcept {

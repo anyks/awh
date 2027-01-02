@@ -346,7 +346,7 @@ namespace awh {
 			// Расширенные атрибуты записи
 			vector <pair <string, string>> xattrs;
 			/**
-			 * @brief Конструктор структуры "Entry"
+			 * @brief Конструктор структуры Строка оглавления контейнера
 			 *
 			 */
 			explicit Entry() noexcept;

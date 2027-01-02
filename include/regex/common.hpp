@@ -685,10 +685,10 @@ namespace awh {
 			uint32_t propertyCount;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "ClassRef"
+			 * @brief Конструктор структуры Ссылка на класс символов программы
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "ClassRef"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */
@@ -710,23 +710,23 @@ namespace awh {
 			uint32_t begin;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Range"
+			 * @brief Конструктор по умолчанию структуры Диапазон кодовых значений символов класса
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Range"
+			 * @brief Constructor by default
 			 *
 			 * \~
 			 */
 			explicit Range() noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Range"
+			 * @brief Конструктор структуры Диапазон кодовых значений символов класса с заданными параметрами
 			 *
 			 * @param begin нижняя граница диапазона включительно
 			 * @param end   верхняя граница диапазона включительно
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Range"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param begin lower bound of the range inclusive
 			 * @param end   upper bound of the range inclusive
@@ -769,23 +769,23 @@ namespace awh {
 			uint8_t negative;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Property"
+			 * @brief Конструктор по умолчанию структуры Ссылка на свойство Юникода в классе символов
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Property"
+			 * @brief Constructor by default
 			 *
 			 * \~
 			 */
 			explicit Property() noexcept;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Property"
+			 * @brief Конструктор структуры Ссылка на свойство Юникода в классе символов с заданными параметрами
 			 *
 			 * @param id       идентификатор свойства Юникода
 			 * @param negative флаг отрицания свойства
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Property"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param id       Unicode property identifier
 			 * @param negative property negation flag
@@ -831,10 +831,10 @@ namespace awh {
 			vector <property_t> properties;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Class"
+			 * @brief Конструктор структуры символов регулярного выражения
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Class"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */
@@ -973,23 +973,23 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Span"
+				 * @brief Конструктор по умолчанию класса обзора непрерывного участка набора
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Span"
+				 * @brief Constructor by default
 				 *
 				 * \~
 				 */
 				explicit Span() noexcept : count(0), records(nullptr) {}
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Span"
+				 * @brief Конструктор класса обзора непрерывного участка набора с заданными параметрами
 				 *
 				 * @param records указание на начало обозреваемого участка
 				 * @param count   количество записей обозреваемого участка
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Span"
+				 * @brief Constructor with the specified parameters
 				 *
 				 * @param records pointer to the beginning of the viewed span
 				 * @param count   number of records of the viewed span
@@ -1854,10 +1854,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Sequence"
+				 * @brief Конструктор класса набора записей, владеющий содержимым либо обозревающий запись
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Sequence"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
@@ -1984,10 +1984,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Sequence"
+				 * @brief Деструктор: очищает набора записей, владеющий содержимым либо обозревающий запись
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Sequence"
+				 * @brief Destructor: clears the state
 				 *
 				 * \~
 				 */
@@ -2020,10 +2020,10 @@ namespace awh {
 			Span <property_t> properties;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "ClassView"
+			 * @brief Конструктор структуры Обзор класса символов программы
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "ClassView"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */
@@ -2239,10 +2239,10 @@ namespace awh {
 			};
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Node"
+			 * @brief Конструктор структуры Узел синтаксического дерева регулярного выражения
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Node"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */

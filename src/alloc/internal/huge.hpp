@@ -188,10 +188,10 @@ namespace awh {
 					size_t given;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "State"
+					 * @brief Конструктор структуры состояния буфера DATA
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "State"
+					 * @brief Constructor of the structure DATA buffer state
 					 *
 					 * \~
 					 */
@@ -277,10 +277,10 @@ namespace awh {
 					struct Record * spare;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Record"
+					 * @brief Конструктор структуры Собранное событие разбора
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Record"
+					 * @brief Constructor of the structure collected parsing event
 					 *
 					 * \~
 					 */
@@ -729,20 +729,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Huge"
+				 * @brief Конструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Huge"
+				 * @brief Constructor of the class memory allocator namespace
 				 *
 				 * \~
 				 */
 				explicit Huge() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Huge"
+				 * @brief Деструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Huge"
+				 * @brief Destructor of the class memory allocator namespace
 				 *
 				 * \~
 				 */

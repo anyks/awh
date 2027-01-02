@@ -379,7 +379,7 @@ namespace {
 			// Дескриптор объекта процесса
 			HANDLE process;
 			/**
-			 * @brief Конструктор структуры "Child"
+			 * @brief Конструктор структуры Инкапсулируем состояние управления процессами в пространство имён
 			 *
 			 */
 			explicit Child() noexcept :
@@ -583,14 +583,14 @@ namespace {
 #endif
 
 /**
- * @brief Конструктор структуры "Worker"
+ * @brief Конструктор структуры воркера
  *
  */
 awh::unit::Cluster::Worker::Worker() noexcept :
  pid(0), life(0), eid(0), cid(0) {}
 
 /**
- * @brief Конструктор структуры "Rebirth"
+ * @brief Конструктор структуры хранения параметров возрождения процессов
  *
  */
 awh::unit::Cluster::Rebirth::Rebirth() noexcept :
@@ -4839,7 +4839,7 @@ bool awh::unit::Cluster::setBufferSize(const pid_t pid, const event::action_t ac
 	return false;
 }
 /**
- * @brief Конструктор класса "Cluster"
+ * @brief Конструктор класса узла кластера
  *
  */
 awh::unit::Cluster::Cluster() noexcept :
@@ -4943,7 +4943,7 @@ awh::unit::Cluster::Cluster() noexcept :
 	#endif
 }
 /**
- * @brief Деструктор класса "Cluster"
+ * @brief Деструктор класса узла кластера
  *
  */
 awh::unit::Cluster::~Cluster() noexcept {

@@ -314,7 +314,7 @@ bool awh::server::HttpProxy::Front::datagram([[maybe_unused]] const uint32_t sid
 	return false;
 }
 /**
- * @brief Конструктор класса "Front"
+ * @brief Конструктор класса сервера для работы с протоколом WebSocket
  *
  * @param server фасад прокси-сервера
  * @param eid    идентификатор события соединения
@@ -323,7 +323,7 @@ bool awh::server::HttpProxy::Front::datagram([[maybe_unused]] const uint32_t sid
 awh::server::HttpProxy::Front::Front(http_proxy_t & server, const event::id_t eid) noexcept :
  _active(false), _failed(false), _sid(0), _nsid(1), _eid(eid), _server(server) {}
 /**
- * @brief Деструктор класса "Front"
+ * @brief Деструктор: очищает сервера для работы с протоколом WebSocket
  *
  */
 awh::server::HttpProxy::Front::~Front() noexcept {

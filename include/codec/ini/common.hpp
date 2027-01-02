@@ -931,10 +931,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Name"
+					 * @brief Конструктор класса имени раздела текста настроек
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Name"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
@@ -1026,10 +1026,10 @@ namespace awh {
 				location_t location;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Property"
+				 * @brief Конструктор структуры свойства раздела текста настроек
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Property"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -1086,10 +1086,10 @@ namespace awh {
 				placement_t placement;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Comment"
+				 * @brief Конструктор структуры примечания текста настроек
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Comment"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -1256,10 +1256,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Index"
+					 * @brief Конструктор класса Указатель разделов, открытой пробой держимый
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Index"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
@@ -1294,10 +1294,10 @@ namespace awh {
 					Index(const Index & index) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Index"
+					 * @brief Деструктор класса Указатель разделов, открытой пробой держимый
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Index"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -1583,10 +1583,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Records"
+					 * @brief Конструктор класса Перечень объявлений свойства, слотом держимый
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Records"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
@@ -1621,10 +1621,10 @@ namespace awh {
 					Records(const Records & records) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Records"
+					 * @brief Деструктор класса Перечень объявлений свойства, слотом держимый
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Records"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

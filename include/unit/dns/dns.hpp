@@ -171,20 +171,20 @@ namespace awh {
 					unique_ptr <uint8_t []> buffer;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Payload"
+					 * @brief Конструктор структуры буфера полезной нагрузки
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Payload"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
 					explicit Payload() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор структуры "Payload"
+					 * @brief Деструктор структуры буфера полезной нагрузки
 					 *
 					 * \~english
-					 * @brief Destructor of the structure "Payload"
+					 * @brief Destructor of the structure
 					 *
 					 * \~
 					 */
@@ -277,20 +277,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор класса "Packet"
+						 * @brief Конструктор класса активного пакета при выполнении DNS-запросов
 						 *
 						 * \~english
-						 * @brief Constructor of the class "Packet"
+						 * @brief Constructor of the class
 						 *
 						 * \~
 						 */
 						explicit Packet() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор класса "Packet"
+						 * @brief Деструктор класса активного пакета при выполнении DNS-запросов
 						 *
 						 * \~english
-						 * @brief Destructor of the class "Packet"
+						 * @brief Destructor of the class
 						 *
 						 * \~
 						 */
@@ -389,20 +389,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор класса "SimpleQueue"
+						 * @brief Конструктор класса для управления очередью идентификаторов событий
 						 *
 						 * \~english
-						 * @brief Constructor of the class "SimpleQueue"
+						 * @brief Constructor of the class
 						 *
 						 * \~
 						 */
 						explicit SimpleQueue() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор класса "SimpleQueue"
+						 * @brief Деструктор класса для управления очередью идентификаторов событий
 						 *
 						 * \~english
-						 * @brief Destructor of the class "SimpleQueue"
+						 * @brief Destructor of the class
 						 *
 						 * \~
 						 */
@@ -522,20 +522,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор класса "Servers"
+						 * @brief Конструктор класса для управления списком DNS-серверов
 						 *
 						 * \~english
-						 * @brief Constructor of the class "Servers"
+						 * @brief Constructor of the class
 						 *
 						 * \~
 						 */
 						explicit Servers() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор класса "Servers"
+						 * @brief Деструктор класса для управления списком DNS-серверов
 						 *
 						 * \~english
-						 * @brief Destructor of the class "Servers"
+						 * @brief Destructor of the class
 						 *
 						 * \~
 						 */
@@ -594,10 +594,10 @@ namespace awh {
 					unique_ptr <net::addr_t> sourceIPv6;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Resolver"
+					 * @brief Конструктор структуры для управления состоянием DNS-резолвера
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Resolver"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -633,20 +633,20 @@ namespace awh {
 					unordered_map <event::id_t, id_t> attached;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Transfer"
+					 * @brief Конструктор структуры для управления очередью и состоянием DNS-запросов
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Transfer"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
 					explicit Transfer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор структуры "Transfer"
+					 * @brief Деструктор структуры для управления очередью и состоянием DNS-запросов
 					 *
 					 * \~english
-					 * @brief Destructor of the structure "Transfer"
+					 * @brief Destructor of the structure
 					 *
 					 * \~
 					 */
@@ -1996,22 +1996,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "DNS"
+				 * @brief Конструктор по умолчанию класса DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor of the class "DNS"
+				 * @brief Constructor by default
 				 *
 				 * \~
 				 */
 				explicit DNS() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "DNS"
+				 * @brief Конструктор класса DNS-резолвера с заданными параметрами
 				 *
 				 * @param family семейство IP-адресов IPv4/IPv6
 				 *
 				 * \~english
-				 * @brief Constructor of the class "DNS"
+				 * @brief Constructor with the specified parameters
 				 *
 				 * @param family family of the IP addresses IPv4/IPv6
 				 *
@@ -2020,10 +2020,10 @@ namespace awh {
 				explicit DNS(const event::family_t family) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "DNS"
+				 * @brief Деструктор класса DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Destructor of the class "DNS"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

@@ -727,7 +727,7 @@ const char * awh::alloc::Trace::name() const noexcept {
 	#endif
 }
 /**
- * @brief Конструктор класса "Trace"
+ * @brief Конструктор класса съёма стека вызовов
  *
  */
 awh::alloc::Trace::Trace() noexcept : _warmed(false), _keyed(false) {}

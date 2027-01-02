@@ -188,20 +188,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Client"
+					 * @brief Конструктор класса Пространство имён протокола Socks5
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Client"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Client() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Client"
+					 * @brief Деструктор класса Пространство имён протокола Socks5
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Client"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

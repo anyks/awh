@@ -41,14 +41,14 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Конструктор структуры "ClusterRestart"
+ * @brief Конструктор структуры параметров рестарта кластера
  *
  */
 awh::unit::Server::ClusterRestart::ClusterRestart() noexcept :
  limit(10), window(30000) {}
 
 /**
- * @brief Конструктор структуры "ClusterParams"
+ * @brief Конструктор структуры параметров кластера
  *
  */
 awh::unit::Server::ClusterParams::ClusterParams() noexcept :
@@ -3017,7 +3017,7 @@ bool awh::unit::Server::clusterSetBufferSize(const pid_t pid, const event::actio
 	return false;
 }
 /**
- * @brief Конструктор класса "Server"
+ * @brief Конструктор класса сервера
  *
  */
 awh::unit::Server::Server() noexcept
@@ -3034,7 +3034,7 @@ awh::unit::Server::Server() noexcept
 #endif
 {}
 /**
- * @brief Деструктор класса "Server"
+ * @brief Деструктор класса сервера
  *
  */
 awh::unit::Server::~Server() noexcept {

@@ -949,10 +949,10 @@ namespace awh {
 				string_view prefix;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Binding"
+				 * @brief Конструктор структуры связывания префикса с пространством имён
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Binding"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -1099,10 +1099,10 @@ namespace awh {
 				string_view value;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Attribute"
+				 * @brief Конструктор структуры атрибута узла разметки
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Attribute"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */

@@ -768,10 +768,10 @@ namespace awh {
 			const UC * lastmatch;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Parsed_Number"
+			 * @brief Конструктор структуры Шаблон типа символа исходной строки
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Parsed_Number"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */

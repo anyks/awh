@@ -474,14 +474,14 @@ bool awh::Honey::write(const void * payload, const size_t length, const string_v
 	return result;
 }
 /**
- * @brief Конструктор класса "Honey"
+ * @brief Конструктор класса honey-контейнера
  *
  */
 awh::Honey::Honey() noexcept :
  _ready(false), _binding(0),
  _profile(honey::profile_t::BINARY) {}
 /**
- * @brief Деструктор класса "Honey"
+ * @brief Деструктор класса honey-контейнера
  *
  */
 awh::Honey::~Honey() noexcept = default;

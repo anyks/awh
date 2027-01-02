@@ -90,10 +90,10 @@ namespace awh {
 				unique_ptr <uint8_t []> buffer; // Буфер записи данных
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Record"
+				 * @brief Конструктор структуры контейнера бинарных данных
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Record"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */
@@ -234,12 +234,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Iterator"
+					 * @brief Конструктор класса Итератор как вложенный класс
 					 *
 					 * @param it  итератор для установки
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Iterator"
+					 * @brief Constructor of the class
 					 *
 					 * @param it  iterator to set
 					 *
@@ -1065,20 +1065,20 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "BinBox"
+			 * @brief Конструктор класса контейнера бинарных данных
 			 *
 			 * \~english
-			 * @brief Constructor of the class "BinBox"
+			 * @brief Constructor of the class
 			 *
 			 * \~
 			 */
 			explicit BinBox() noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "BinBox"
+			 * @brief Деструктор класса контейнера бинарных данных
 			 *
 			 * \~english
-			 * @brief Destructor of the class "BinBox"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */

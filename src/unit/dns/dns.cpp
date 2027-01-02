@@ -131,7 +131,7 @@ namespace {
 		// Доменное имя записи
 		uint8_t domain[0xFF];
 		/**
-		 * @brief Конструктор структуры "Entry"
+		 * @brief Конструктор структуры Строка оглавления контейнера
 		 *
 		 */
 		explicit Entry() noexcept :
@@ -148,7 +148,7 @@ namespace {
 		// Список доменных имён
 		vector <string_view> domains;
 		/**
-		 * @brief Конструктор структуры "HostsEntry"
+		 * @brief Конструктор структуры записи из файла хостов
 		 *
 		 */
 		explicit HostsEntry() noexcept : ip{""} {}
@@ -165,7 +165,7 @@ namespace {
 		// Двоичное представление IP-адреса
 		unique_ptr <net::addr_t> ip;
 		/**
-		 * @brief Конструктор структуры "EntryIP"
+		 * @brief Конструктор структуры IP-адреса, связанного с доменом
 		 *
 		 */
 		explicit EntryIP() noexcept :
@@ -183,7 +183,7 @@ namespace {
 		// Доменное имя записи
 		string domain;
 		/**
-		 * @brief Конструктор структуры "EntryDomain"
+		 * @brief Конструктор структуры записи доменного имени
 		 *
 		 */
 		explicit EntryDomain() noexcept :
@@ -367,7 +367,7 @@ namespace {
 		// Список IPv6-адресов с доменными именами
 		unordered_map <array <uint8_t, 16>, vector <entry_domain_t>, ipv6_hash_t> ipv6;
 		/**
-		 * @brief Конструктор структуры "Cache"
+		 * @brief Конструктор структуры Объект работы с чёрным списком
 		 *
 		 */
 		explicit Cache() noexcept : filename{""}, tid(0), fid(0), interval(0) {}
@@ -456,7 +456,7 @@ namespace dns {
 		// Время жизни в секундах
 		uint32_t ttl;
 		/**
-		 * @brief Конструктор структуры "ARecord"
+		 * @brief Конструктор структуры Бинарный буфер запроса DNS
 		 *
 		 */
 		explicit ARecord() noexcept :
@@ -474,7 +474,7 @@ namespace dns {
 		// Время жизни в секундах
 		uint32_t ttl;
 		/**
-		 * @brief Конструктор структуры "AAAARecord"
+		 * @brief Конструктор структуры AAAA-записи DNS
 		 *
 		 */
 		explicit AAAARecord() noexcept :
@@ -492,7 +492,7 @@ namespace dns {
 		// Время жизни в секундах
 		uint32_t ttl;
 		/**
-		 * @brief Конструктор структуры "NSRecord"
+		 * @brief Конструктор структуры NS-записи DNS
 		 *
 		 */
 		explicit NSRecord() noexcept :
@@ -510,7 +510,7 @@ namespace dns {
 		// Время жизни в секундах
 		uint32_t ttl;
 		/**
-		 * @brief Конструктор структуры "CNAMERecord"
+		 * @brief Конструктор структуры CNAME-записи DNS
 		 *
 		 */
 		explicit CNAMERecord() noexcept :
@@ -530,7 +530,7 @@ namespace dns {
 		// Время жизни в секундах
 		uint32_t ttl;
 		/**
-		 * @brief Конструктор структуры "MXRecord"
+		 * @brief Конструктор структуры MX-записи DNS
 		 *
 		 */
 		explicit MXRecord() noexcept :
@@ -548,7 +548,7 @@ namespace dns {
 		// Время жизни в секундах
 		uint32_t ttl;
 		/**
-		 * @brief Конструктор структуры "TXTRecord"
+		 * @brief Конструктор структуры TXT-записи DNS
 		 *
 		 */
 		explicit TXTRecord() noexcept :
@@ -578,7 +578,7 @@ namespace dns {
 		// Время жизни в секундах
 		uint32_t ttl;
 		/**
-		 * @brief Конструктор структуры "SOARecord"
+		 * @brief Конструктор структуры SOA-записи DNS
 		 *
 		 */
 		explicit SOARecord() noexcept :
@@ -598,7 +598,7 @@ namespace dns {
 		// Время жизни в секундах
 		uint32_t ttl;
 		/**
-		 * @brief Конструктор структуры "PTRRecord"
+		 * @brief Конструктор структуры PTR-записи DNS
 		 *
 		 */
 		explicit PTRRecord() noexcept :
@@ -654,7 +654,7 @@ namespace dns {
 		uint16_t nscount;   // Число записей в секции Authority
 		uint16_t arcount;   // Число записей в секции Additional
 		/**
-		 * @brief Конструктор структуры "Header"
+		 * @brief Конструктор класса HTTP-заголовка
 		 *
 		 */
 		explicit Header() noexcept :
@@ -669,7 +669,7 @@ namespace dns {
 		uint16_t type; // Тип запрашиваемой записи (QTYPE)
 		uint16_t cls;  // Класс запроса (QCLASS, обычно IN = 1)
 		/**
-		 * @brief Конструктор структуры "Q_Flags"
+		 * @brief Конструктор структуры полей Question (QTYPE и QCLASS)
 		 *
 		 */
 		explicit Q_Flags() noexcept : type(0), cls(0) {}
@@ -1720,7 +1720,7 @@ namespace dns {
 #endif
 
 /**
- * @brief Конструктор структуры "Payload"
+ * @brief Конструктор структуры буфера полезной нагрузки
  *
  */
 awh::unit::DNS::Payload::Payload() noexcept : size(0), buffer(nullptr) {}
@@ -1816,7 +1816,7 @@ awh::unit::DNS::Packet::Packet(const packet_t & packet) noexcept {
 	::memcpy(this->payload.buffer.get(), packet.payload.buffer.get(), packet.payload.size);
 }
 /**
- * @brief Конструктор класса "Packet"
+ * @brief Конструктор класса активного пакета при выполнении DNS-запросов
  *
  */
 awh::unit::DNS::Packet::Packet() noexcept : alive(0), attempt(0) {}
@@ -1894,7 +1894,7 @@ void awh::unit::DNS::SimpleQueue::remove(const event::id_t eid) noexcept {
 	this->_ids.swap(tmp);
 }
 /**
- * @brief Конструктор класса "SimpleQueue"
+ * @brief Конструктор класса для управления очередью идентификаторов событий
  *
  */
 awh::unit::DNS::SimpleQueue::SimpleQueue() noexcept {}
@@ -2086,7 +2086,7 @@ void awh::unit::DNS::Servers::push(const net::addr_t * server) noexcept {
 	}
 }
 /**
- * @brief Конструктор класса "Servers"
+ * @brief Конструктор класса для управления списком NTP-серверов
  *
  */
 awh::unit::DNS::Servers::Servers() noexcept :
@@ -2094,7 +2094,7 @@ awh::unit::DNS::Servers::Servers() noexcept :
  _initializedIPv4(false), _initializedIPv6(false) {}
 
 /**
- * @brief Конструктор структуры "Resolver"
+ * @brief Конструктор структуры для управления состоянием DNS-резолвера
  *
  */
 awh::unit::DNS::Resolver::Resolver() noexcept :
@@ -2105,7 +2105,7 @@ awh::unit::DNS::Resolver::Resolver() noexcept :
  sourceIPv4(nullptr), sourceIPv6(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Transfer"
+ * @brief Конструктор структуры для управления передачей данных при выполнении запросов ICMP
  *
  */
 awh::unit::DNS::Transfer::Transfer() noexcept : attempts(3), maxPackets(200) {}
@@ -8318,7 +8318,7 @@ bool awh::unit::DNS::resolve(const id_t id, const event::family_t family, string
 	return false;
 }
 /**
- * @brief Конструктор класса "DNS"
+ * @brief Конструктор по умолчанию класса DNS-резолвера
  *
  */
 awh::unit::DNS::DNS() noexcept : unit_t(), _addr(), _binbox() {
@@ -8383,7 +8383,7 @@ awh::unit::DNS::DNS() noexcept : unit_t(), _addr(), _binbox() {
 	this->init(event::family_t::IPV6, 5);
 }
 /**
- * @brief Конструктор класса "DNS"
+ * @brief Конструктор класса DNS-резолвера с заданными параметрами
  *
  * @param family семейство IP-адресов IPv4/IPv6
  *
@@ -8448,7 +8448,7 @@ awh::unit::DNS::DNS(const event::family_t family) noexcept : _secure(nullptr) {
 	this->init(family, 5);
 }
 /**
- * @brief Деструктор класса "DNS"
+ * @brief Деструктор класса DNS-резолвера
  *
  */
 awh::unit::DNS::~DNS() noexcept {

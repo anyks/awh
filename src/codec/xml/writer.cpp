@@ -69,7 +69,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::xml::Writer::Settings::Settings() noexcept :
@@ -2642,7 +2642,7 @@ bool awh::codec::xml::Writer::refuse(const error_t error) noexcept {
 	return false;
 }
 /**
- * @brief Конструктор класса "Writer"
+ * @brief Конструктор по умолчанию класса сборки бинарной записи
  *
  */
 awh::codec::xml::Writer::Writer() noexcept :
@@ -2650,7 +2650,7 @@ awh::codec::xml::Writer::Writer() noexcept :
  _counter(0), _depth(0), _bindings(0),
  _error(error_t::NONE), _text{""} {}
 /**
- * @brief Конструктор класса "Writer"
+ * @brief Конструктор класса сборки бинарной записи с заданными параметрами
  *
  * @param settings настройки записи текста разметки
  *
@@ -2661,7 +2661,7 @@ awh::codec::xml::Writer::Writer(const settings_t & settings) noexcept :
  _error(error_t::NONE),
  _settings(settings), _text{""} {}
 /**
- * @brief Деструктор класса "Writer"
+ * @brief Деструктор класса сборки бинарной записи
  *
  */
 awh::codec::xml::Writer::~Writer() noexcept {
@@ -2670,7 +2670,7 @@ awh::codec::xml::Writer::~Writer() noexcept {
 }
 
 /**
- * @brief Конструктор структуры "Opened"
+ * @brief Конструктор структуры записи открытого узла разметки
  *
  */
 awh::codec::xml::Writer::Opened::Opened() noexcept :
@@ -2679,7 +2679,7 @@ awh::codec::xml::Writer::Opened::Opened() noexcept :
  bindings(0), name{""} {}
 
 /**
- * @brief Конструктор структуры "Scope"
+ * @brief Конструктор структуры записи связывания префикса в арене дерева разметки
  *
  */
 awh::codec::xml::Writer::Scope::Scope() noexcept : uri{""}, prefix{""} {}

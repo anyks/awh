@@ -118,7 +118,7 @@ namespace awh {
 					// Провайдер запроса клиента
 					unique_ptr <proto::http::request_t> request;
 					/**
-					 * @brief Конструктор структуры "State"
+					 * @brief Конструктор структуры состояния буфера DATA
 					 *
 					 */
 					explicit State() noexcept;
@@ -581,7 +581,7 @@ namespace awh {
 				const proto::http::provider_t * request(const uint64_t sid) const noexcept;
 			public:
 				/**
-				 * @brief Конструктор класса "Front"
+				 * @brief Конструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 * @param server фасад сервера WEB
 				 * @param eid    идентификатор события соединения
@@ -589,7 +589,7 @@ namespace awh {
 				 */
 				explicit Front(web_t & server, const event::id_t eid) noexcept;
 				/**
-				 * @brief Деструктор класса "Front"
+				 * @brief Деструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 */
 				virtual ~Front() noexcept;
@@ -664,7 +664,7 @@ namespace awh {
 				void read(const uint8_t * buffer, const size_t size) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор класса "Http1"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/1.1
 				 *
 				 * @param server фасад сервера WEB
 				 * @param eid    идентификатор события соединения
@@ -672,7 +672,7 @@ namespace awh {
 				 */
 				explicit Http1(web_t & server, const event::id_t eid) noexcept;
 				/**
-				 * @brief Деструктор класса "Http1"
+				 * @brief Деструктор класса протокольного фронта соединения HTTP/1.1
 				 *
 				 */
 				~Http1() noexcept override;
@@ -752,7 +752,7 @@ namespace awh {
 				bool ping(const uint64_t token) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор класса "Http2"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/2
 				 *
 				 * @param server фасад сервера WEB
 				 * @param eid    идентификатор события соединения
@@ -760,7 +760,7 @@ namespace awh {
 				 */
 				explicit Http2(web_t & server, const event::id_t eid) noexcept;
 				/**
-				 * @brief Деструктор класса "Http2"
+				 * @brief Деструктор класса протокольного фронта соединения HTTP/2
 				 *
 				 */
 				~Http2() noexcept override;
@@ -909,7 +909,7 @@ namespace awh {
 				void close(const uint64_t code, string_view reason) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор класса "Http3"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/3
 				 *
 				 * @param server фасад сервера WEB
 				 * @param eid    идентификатор события соединения
@@ -917,7 +917,7 @@ namespace awh {
 				 */
 				explicit Http3(web_t & server, const event::id_t eid) noexcept;
 				/**
-				 * @brief Деструктор класса "Http3"
+				 * @brief Деструктор класса протокольного фронта соединения HTTP/3
 				 *
 				 */
 				~Http3() noexcept override;

@@ -9575,7 +9575,7 @@ bool awh::codec::yaml::Reader::next() noexcept {
 	return true;
 }
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор по умолчанию класса поточного чтения бинарной записи
  *
  */
 awh::codec::yaml::Reader::Reader() noexcept :
@@ -9595,7 +9595,7 @@ awh::codec::yaml::Reader::Reader() noexcept :
  _state(state_t::READY), _error(error_t::NONE), _block(style_t::LITERAL),
  _chomp(chomp_t::CLIP), _schema(schema_t::CORE), _dialect(schema_t::CORE) {}
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор класса поточного чтения бинарной записи с заданными параметрами
  *
  * @param settings настройки разбора текста
  *
@@ -9625,7 +9625,7 @@ awh::codec::yaml::Reader::Reader(const settings_t & settings) noexcept :
 }
 
 /**
- * @brief Конструктор структуры "Content"
+ * @brief Конструктор структуры значения пары либо перечня
  *
  */
 awh::codec::yaml::Content::Content() noexcept :
@@ -9635,7 +9635,7 @@ awh::codec::yaml::Content::Content() noexcept :
  schema(schema_t::CORE) {}
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::yaml::Reader::Settings::Settings() noexcept :
@@ -9644,7 +9644,7 @@ awh::codec::yaml::Reader::Settings::Settings() noexcept :
  encoding(encoding_t::NONE), duplicates(duplicate_t::ERROR) {}
 
 /**
- * @brief Конструктор структуры "Bracket"
+ * @brief Конструктор структуры открытого поточного построения
  *
  * @param kind вид открытого поточного построения
  *
@@ -9653,7 +9653,7 @@ awh::codec::yaml::Reader::Bracket::Bracket(const nesting_t kind) noexcept :
  filled(false), asked(false), valued(false), paired(false), entered(false), origin(0), kind(kind) {}
 
 /**
- * @brief Конструктор структуры "Level"
+ * @brief Конструктор структуры открытого уровеня вложенности
  *
  * @param kind    вид открытого уровня вложенности
  * @param indent  отступ, на котором уровень открыт
@@ -9664,13 +9664,13 @@ awh::codec::yaml::Reader::Level::Level(const nesting_t kind, const uint32_t inde
  implied(implied), indent(indent), kind(kind) {}
 
 /**
- * @brief Конструктор структуры "Piece"
+ * @brief Конструктор по умолчанию структуры Кусок выдачи собранной записи
  *
  */
 awh::codec::yaml::Reader::Piece::Piece() noexcept : length(0), offset(0) {}
 
 /**
- * @brief Конструктор структуры "Item"
+ * @brief Конструктор структуры Снятая единица проволочной записи
  *
  */
 awh::codec::yaml::Reader::Item::Item() noexcept :

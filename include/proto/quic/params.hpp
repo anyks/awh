@@ -153,10 +153,10 @@ namespace awh {
 					uint8_t resetToken[RESET_TOKEN_SIZE];
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Preferred_Address"
+					 * @brief Конструктор структуры предпочтительного адреса сервера (RFC 9000 §18.2)
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Preferred_Address"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -239,10 +239,10 @@ namespace awh {
 					preferred_address_t preferredAddress;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Params"
+					 * @brief Конструктор структуры параметров транспорта QUIC (RFC 9000 §18.2)
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Params"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */

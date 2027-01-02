@@ -318,10 +318,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Trace"
+				 * @brief Конструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Trace"
+				 * @brief Constructor of the class memory allocator namespace
 				 *
 				 * \~
 				 */

@@ -256,10 +256,10 @@ namespace awh {
 					size_t chunks;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "State"
+					 * @brief Конструктор структуры состояния буфера DATA
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "State"
+					 * @brief Constructor of the structure DATA buffer state
 					 *
 					 * \~
 					 */
@@ -359,10 +359,10 @@ namespace awh {
 					uint8_t * base;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Span"
+					 * @brief Конструктор по умолчанию структуры Отрезок в хранилище знаков
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Span"
+					 * @brief Constructor of the structure span in the character storage (default)
 					 *
 					 * \~
 					 */
@@ -399,10 +399,10 @@ namespace awh {
 					atomic <span_t *> index[PAGES];
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Chunk"
+					 * @brief Конструктор структуры Снятые сведения о кадре
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Chunk"
+					 * @brief Constructor of the structure captured frame data
 					 *
 					 * \~
 					 */
@@ -536,10 +536,10 @@ namespace awh {
 					struct Registry * previous;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Registry"
+					 * @brief Конструктор структуры Запись таблицы поиска куска по адресу
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Registry"
+					 * @brief Constructor of the structure chunk lookup table entry by address
 					 *
 					 * \~
 					 */
@@ -1331,10 +1331,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Pages"
+				 * @brief Конструктор класса страничной кучи
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Pages"
+				 * @brief Constructor of the class page heap
 				 *
 				 * \~
 				 */

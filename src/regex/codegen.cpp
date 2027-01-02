@@ -365,7 +365,7 @@ namespace {
 		// Набор ветвей выбора, задаваемых началом и концом области инструкций
 		vector <pair <regex::address_t, regex::address_t>> branches;
 		/**
-		 * @brief Конструктор структуры "Chain"
+		 * @brief Конструктор структуры Наибольшее количество звеньев цепочки, проходом развёрнутым порождаемое
 		 *
 		 */
 		explicit Chain() noexcept : join(regex::INVALID_ADDRESS) {}
@@ -8675,7 +8675,7 @@ bool awh::regex::Codegen::skipping() const noexcept {
 	return this->_skipping;
 }
 /**
- * @brief Конструктор класса "Codegen"
+ * @brief Конструктор класса преобразования программы регулярного выражения в машинный код
  *
  */
 awh::regex::Codegen::Codegen() noexcept :

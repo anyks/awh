@@ -152,10 +152,10 @@ namespace awh {
 					event::protocol_t protocol;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Listener"
+					 * @brief Конструктор структуры вида транспорта дополнительного слушателя
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Listener"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -208,10 +208,10 @@ namespace awh {
 					proto::websocket_t::handshake_t handshake;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Peer"
+					 * @brief Конструктор структуры состояния сессии WebSocket
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Peer"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -1089,10 +1089,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Websocket"
+				 * @brief Конструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Websocket"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
@@ -1113,10 +1113,10 @@ namespace awh {
 				explicit Websocket(const tls::coder::id_t cts) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Websocket"
+				 * @brief Деструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Websocket"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

@@ -975,21 +975,21 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Grok"
+			 * @brief Конструктор класса разбора текста по шаблонам Grok
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Grok"
+			 * @brief Constructor of the class
 			 *
 			 * \~
 			 */
 			explicit Grok() noexcept;
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "Grok"
+			 * @brief Деструктор класса разбора текста по шаблонам Grok
 			 *
 			 *
 			 * \~english
-			 * @brief Destructor of the class "Grok"
+			 * @brief Destructor of the class
 			 *
 			 * \~
 			 */

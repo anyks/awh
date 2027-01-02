@@ -281,7 +281,7 @@ awh::Vault::Handle & awh::Vault::Handle::operator = (handle_t && handle) noexcep
 	return (* this);
 }
 /**
- * @brief Конструктор класса "Handle"
+ * @brief Конструктор по умолчанию класса рукояти тайны
  *
  */
 awh::Vault::Handle::Handle() noexcept : _valid(false) {}
@@ -299,7 +299,7 @@ awh::Vault::Handle::Handle(handle_t && handle) noexcept :
 	handle._plain.clear();
 }
 /**
- * @brief Конструктор класса "Handle"
+ * @brief Конструктор перемещения: заводит объект переносом (рукояти тайны)
  *
  * @param plain открытый текст тайны
  *
@@ -307,7 +307,7 @@ awh::Vault::Handle::Handle(handle_t && handle) noexcept :
 awh::Vault::Handle::Handle(buffer_t && plain) noexcept :
  _valid(true), _plain(::move(plain)) {}
 /**
- * @brief Деструктор класса "Handle"
+ * @brief Деструктор класса рукояти тайны
  *
  */
 awh::Vault::Handle::~Handle() noexcept {
@@ -648,7 +648,7 @@ awh::vault_t & awh::Vault::local() noexcept {
 	return vault;
 }
 /**
- * @brief Конструктор класса "Vault"
+ * @brief Конструктор класса склада тайн
  *
  * @param secrecy   строгость склада
  * @param threading вид многопоточности склада
@@ -749,7 +749,7 @@ awh::Vault::Vault(const alloc::secrecy_t secrecy, const threading_t threading) n
 	nts::sys::wipe(salt, sizeof(salt));
 }
 /**
- * @brief Деструктор класса "Vault"
+ * @brief Деструктор класса склада тайн
  *
  */
 awh::Vault::~Vault() noexcept {

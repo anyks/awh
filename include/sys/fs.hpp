@@ -344,10 +344,10 @@ namespace awh {
 			string group;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Owner"
+			 * @brief Конструктор структуры владельца файла или каталога
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Owner"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */
@@ -375,10 +375,10 @@ namespace awh {
 			uint64_t nlink;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Inode"
+			 * @brief Конструктор структуры сведений о записи файловой системы: устройство, номер и число имён
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Inode"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */

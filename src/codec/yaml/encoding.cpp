@@ -1578,7 +1578,7 @@ bool awh::codec::yaml::Decoder::convert(const void * buffer, const size_t size, 
 	return false;
 }
 /**
- * @brief Конструктор класса "Decoder"
+ * @brief Конструктор класса приведения исходного текста настроек к кодировке UTF-8
  *
  */
 awh::codec::yaml::Decoder::Decoder() noexcept :

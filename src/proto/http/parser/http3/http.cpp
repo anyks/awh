@@ -530,7 +530,7 @@ namespace {
 			string buffer;
 		public:
 			/**
-			 * @brief Конструктор класса "Scratch"
+			 * @brief Конструктор класса временного изъятия буфера нагрузки принятого кадра
 			 *
 			 * @param pool накопитель ёмкости буфера нагрузки
 			 *
@@ -542,7 +542,7 @@ namespace {
 				this->buffer.clear();
 			}
 			/**
-			 * @brief Деструктор класса "Scratch"
+			 * @brief Деструктор: очищает временного изъятия буфера нагрузки принятого кадра
 			 *
 			 */
 			~Scratch() noexcept {
@@ -575,7 +575,7 @@ namespace {
 			vector <uint64_t> list;
 		public:
 			/**
-			 * @brief Конструктор класса "Borrowed"
+			 * @brief Конструктор класса временного изъятия списка идентификаторов потоков из накопителя
 			 *
 			 * @param pool накопитель списка идентификаторов потоков
 			 *
@@ -587,7 +587,7 @@ namespace {
 				this->list.clear();
 			}
 			/**
-			 * @brief Деструктор класса "Borrowed"
+			 * @brief Деструктор: очищает временного изъятия списка идентификаторов потоков из накопителя
 			 *
 			 */
 			~Borrowed() noexcept {
@@ -602,7 +602,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Ring"
+ * @brief Конструктор структуры кольца идентификаторов push
  *
  */
 awh::proto::http::Parser_HTTP3::Ring::Ring() noexcept : items(PUSH_HISTORY_CACHE, UINT64_MAX), cursor(0) {}
@@ -690,7 +690,7 @@ void awh::proto::http::Parser_HTTP3::Ring::clear() noexcept {
 }
 
 /**
- * @brief Конструктор структуры "Limits"
+ * @brief Конструктор структуры общего ядра ограничений безопасности
  *
  */
 awh::proto::http::Parser_HTTP3::Limits::Limits() noexcept :
@@ -700,7 +700,7 @@ awh::proto::http::Parser_HTTP3::Limits::Limits() noexcept :
  prioLimitRate(PRIORITY_LIMIT_RATE), prioLimitBurst(PRIORITY_LIMIT_BURST) {}
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::proto::http::Parser_HTTP3::Settings::Settings() noexcept :
@@ -710,7 +710,7 @@ awh::proto::http::Parser_HTTP3::Settings::Settings() noexcept :
  qpackMaxTableCapacity(h3::proto::QPACK_TABLE_CAPACITY) {}
 
 /**
- * @brief Конструктор класса "Ratelim"
+ * @brief Конструктор класса token-bucket для ограничения частоты событий (защита от flood)
  *
  */
 awh::proto::http::Parser_HTTP3::Ratelim::Ratelim() noexcept : rate(0), burst(0), value(0), stamp(0) {}
@@ -785,21 +785,21 @@ bool awh::proto::http::Parser_HTTP3::Ratelim::drain(const uint64_t value) noexce
 	return true;
 }
 /**
- * @brief Конструктор структуры "Signal"
+ * @brief Конструктор структуры записи расширенного приоритета
  *
  */
 awh::proto::http::Parser_HTTP3::Signal::Signal() noexcept :
  urgency(0), incremental(false), id(0) {}
 
 /**
- * @brief Конструктор структуры "Promise"
+ * @brief Конструктор структуры записи об обещанном push
  *
  */
 awh::proto::http::Parser_HTTP3::Promise::Promise() noexcept :
  id(UINT64_MAX), digest(0) {}
 
 /**
- * @brief Конструктор структуры "Framing"
+ * @brief Конструктор структуры состояния разбора кадров одного потока
  *
  */
 awh::proto::http::Parser_HTTP3::Framing::Framing() noexcept : active(false), type(0), length(0), remain(0) {}
@@ -820,7 +820,7 @@ void awh::proto::http::Parser_HTTP3::Framing::clear() noexcept {
 	this->buffer.clear();
 }
 /**
- * @brief Конструктор структуры "Stream"
+ * @brief Конструктор класса состояния одного потока (RFC 9113 §5.1)
  *
  */
 awh::proto::http::Parser_HTTP3::Stream::Stream() noexcept :
@@ -865,18 +865,18 @@ void awh::proto::http::Parser_HTTP3::Stream::compactSendBuffer() noexcept {
 	}
 }
 /**
- * @brief Конструктор структуры "Outgoing"
+ * @brief Конструктор структуры буфера исходящих данных потока
  *
  */
 awh::proto::http::Parser_HTTP3::Outgoing::Outgoing() noexcept : consumed(0), fin(false) {}
 /**
- * @brief Конструктор структуры "Unistream"
+ * @brief Конструктор структуры состояния однонаправленного потока
  *
  */
 awh::proto::http::Parser_HTTP3::Unistream::Unistream() noexcept :
  known(false), type(0), pushId(UINT64_MAX), identified(false) {}
 /**
- * @brief Конструктор структуры "Callbacks"
+ * @brief Конструктор структуры функция обратного вызова
  *
  */
 awh::proto::http::Parser_HTTP3::Callbacks::Callbacks() noexcept {}
@@ -5742,7 +5742,7 @@ bool awh::proto::http::Parser_HTTP3::pushCancelled(const uint64_t pushId) const 
 	return this->_cancelledPush.has(pushId);
 }
 /**
- * @brief Конструктор структуры "Priority"
+ * @brief Конструктор структуры полезной нагрузки PRIORITY (RFC 9113 §6.3)
  *
  */
 awh::proto::http::Parser_HTTP3::Priority::Priority() noexcept :
@@ -6246,7 +6246,7 @@ void awh::proto::http::Parser_HTTP3::on(writable_callback_t callback) noexcept {
 	this->_callbacks.writable = ::move(callback);
 }
 /**
- * @brief Конструктор класса "Parser_HTTP3"
+ * @brief Конструктор класса парсера протокола HTTP/3 (RFC 9114)
  *
  * @param direct направление разбора сообщений
  *

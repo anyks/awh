@@ -42,20 +42,20 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Конструктор структуры "Domain_Name_System"
+ * @brief Конструктор структуры состояния DNS-записи сервера
  *
  */
 awh::Server::Domain_Name_System::Domain_Name_System() noexcept :
  id(0), alive(15000), client(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Identifier"
+ * @brief Конструктор структуры идентификаторов события сервера
  *
  */
 awh::Server::Identifier::Identifier() noexcept : eid(0), cts(0) {}
 
 /**
- * @brief Конструктор структуры "Params"
+ * @brief Конструктор структуры параметров события сервера
  *
  */
 awh::Server::Params::Params() noexcept :
@@ -63,7 +63,7 @@ awh::Server::Params::Params() noexcept :
  protocol(event::protocol_t::NONE) {}
 
  /**
- * @brief Конструктор структуры "Ciphertext"
+ * @brief Конструктор структуры шифрованного текста TLS
  *
  */
 awh::Server::TLS::Ciphertext::Ciphertext() noexcept : offset(0), buffer{""} {}
@@ -4502,7 +4502,7 @@ bool awh::Server::clusterSetBufferSize(const pid_t pid, const event::action_t ac
 	);
 }
 /**
- * @brief Конструктор класса "Server"
+ * @brief Конструктор по умолчанию класса сервера
  *
  */
 awh::Server::Server() noexcept :
@@ -4593,7 +4593,7 @@ awh::Server::Server() noexcept :
 	this->_unit->quic.on <void (const pid_t, const event::status_t, const size_t)> ("cluster_available", &server_t::availableCluster, this, _1, _2, _3);
 }
 /**
- * @brief Конструктор класса "Server"
+ * @brief Конструктор класса сервера с объектом DNS-резолвера
  *
  * @param dns объект DNS-резолвера
  *
@@ -4702,7 +4702,7 @@ awh::Server::Server(unit::dns_t * dns) noexcept :
 	}
 }
 /**
- * @brief Конструктор класса "Server"
+ * @brief Конструктор класса сервера с идентификатором шаблона контекста безопасности
  *
  * @param cts идентификатор шаблона контекста безопасности
  *
@@ -4797,7 +4797,7 @@ awh::Server::Server(const tls::coder::id_t cts) noexcept :
 	this->_unit->quic.on <void (const pid_t, const event::status_t, const size_t)> ("cluster_available", &server_t::availableCluster, this, _1, _2, _3);
 }
 /**
- * @brief Конструктор класса "Server"
+ * @brief Конструктор класса сервера с идентификатором шаблона контекста безопасности и объектом DNS-резолвера
  *
  * @param cts идентификатор шаблона контекста безопасности
  * @param dns объект DNS-резолвера
@@ -4909,7 +4909,7 @@ awh::Server::Server(const tls::coder::id_t cts, unit::dns_t * dns) noexcept :
 	}
 }
 /**
- * @brief Деструктор класса "Server"
+ * @brief Деструктор класса сервера
  *
  */
 awh::Server::~Server() noexcept {

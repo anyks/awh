@@ -559,7 +559,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "List"
+ * @brief Конструктор структуры списка свободных блоков одного разряда
  *
  */
 awh::alloc::Cache::List::List() noexcept : count(0), free(nullptr) {}
@@ -910,7 +910,7 @@ size_t awh::alloc::Cache::bytes() const noexcept {
 	return this->_bytes.load(std::memory_order_relaxed);
 }
 /**
- * @brief Конструктор класса "Cache"
+ * @brief Конструктор класса поток-локального кэша блоков
  *
  */
 awh::alloc::Cache::Cache() noexcept :
@@ -1553,7 +1553,7 @@ void awh::alloc::Caches::adopt() noexcept {
 	}
 }
 /**
- * @brief Конструктор класса "Caches"
+ * @brief Конструктор класса поток-локального кэша блоков
  *
  */
 awh::alloc::Caches::Caches() noexcept :

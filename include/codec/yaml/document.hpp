@@ -248,10 +248,10 @@ namespace awh {
 						reader_t::settings_t reader;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры настроек документа
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -346,10 +346,10 @@ namespace awh {
 						uint32_t keyAnchored;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Properties"
+						 * @brief Конструктор структуры свойства узла, предпосланные ему записью
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Properties"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -618,10 +618,10 @@ namespace awh {
 						}
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Node"
+						 * @brief Конструктор структуры узла дерева документа
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Node"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1325,24 +1325,24 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Value"
+							 * @brief Конструктор по умолчанию класса Объявление владеющего значения наперёд
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Value"
+							 * @brief Constructor by default
 							 *
 							 * \~
 							 */
 							explicit Value() noexcept;
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Value"
+							 * @brief Конструктор класса Объявление владеющего значения наперёд с заданными параметрами
 							 *
 							 * @param doc   документ, которому принадлежит узел
 							 * @param index номер узла в перечне узлов документа
 							 * @param bound номер узла за последним узлом вместилища
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Value"
+							 * @brief Constructor with the specified parameters
 							 *
 							 * @param doc   document to which the node belongs
 							 * @param index index of the node in the list of the nodes of the document
@@ -3181,22 +3181,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор по умолчанию класса документа YAML, удерживаемый целиком
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор класса документа YAML, удерживаемый целиком с заданными параметрами
 					 *
 					 * @param settings настройки разбора документа
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a document
 					 *
@@ -3205,10 +3205,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Document"
+					 * @brief Деструктор класса документа YAML, удерживаемый целиком
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Document"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

@@ -122,7 +122,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор класса "Dfa"
+ * @brief Конструктор класса детерминированного исполнения регулярного выражения
  *
  */
 awh::regex::Dfa::Dfa() noexcept :
@@ -1318,12 +1318,12 @@ bool awh::regex::Dfa::test(const program_t & program, string_view text, const si
 }
 
 /**
- * @brief Конструктор структуры "State"
+ * @brief Конструктор структуры состояния буфера DATA
  *
  */
 awh::regex::Dfa::State::State() noexcept : sparse(false), context(0) {}
 /**
- * @brief Деструктор класса "Dfa"
+ * @brief Деструктор класса детерминированного исполнения регулярного выражения
  *
  */
 awh::regex::Dfa::~Dfa() noexcept = default;

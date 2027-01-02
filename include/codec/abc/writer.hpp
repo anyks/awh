@@ -347,11 +347,11 @@ namespace awh {
 						uint64_t spanned;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры Настройки сборки записи
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -386,14 +386,14 @@ namespace awh {
 						uint64_t digest;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Naming"
+						 * @brief Конструктор по умолчанию структуры Отрезок записи имени поля отображения вместе со свёрткой его
 						 *
 						 * @param offset смещение записи имени поля
 						 * @param length длина записи имени поля
 						 * @param digest свёртка записи имени поля
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Naming"
+						 * @brief Constructor by default
 						 *
 						 * @param offset offset of the record of the name of a field
 						 * @param length length of the record of the name of a field
@@ -404,14 +404,14 @@ namespace awh {
 						explicit Naming() noexcept;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Naming"
+						 * @brief Конструктор структуры Отрезок записи имени поля отображения вместе со свёрткой его с заданными параметрами
 						 *
 						 * @param offset смещение записи имени поля
 						 * @param length длина записи имени поля
 						 * @param digest свёртка записи имени поля
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Naming"
+						 * @brief Constructor with the specified parameters
 						 *
 						 * @param offset offset of the record of the name of a field
 						 * @param length length of the record of the name of a field
@@ -538,10 +538,10 @@ namespace awh {
 						uint64_t remain;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Frame"
+						 * @brief Конструктор структуры Звено стека вместимых
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Frame"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -573,14 +573,14 @@ namespace awh {
 						const void * buffer;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Cut"
+						 * @brief Конструктор структуры Врезка чужого содержимого в собираемую запись
 						 *
 						 * @param offset смещение врезки в буфере собираемой записи
 						 * @param buffer буфер октетов врезки
 						 * @param size   размер октетов врезки
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Cut"
+						 * @brief Constructor of the structure
 						 *
 						 * @param offset offset of the insertion in the buffer of the assembled record
 						 * @param buffer buffer of the octets of the insertion
@@ -1494,22 +1494,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор по умолчанию класса сборки бинарной записи
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Writer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Writer"
+					 * @brief Конструктор класса сборки бинарной записи с заданными параметрами
 					 *
 					 * @param settings настройки записи текста
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Writer"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the writing of a text
 					 *
@@ -1518,10 +1518,10 @@ namespace awh {
 					explicit Writer(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Writer"
+					 * @brief Деструктор класса сборки бинарной записи
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Writer"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

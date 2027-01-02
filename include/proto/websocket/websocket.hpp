@@ -252,10 +252,10 @@ namespace awh {
 					vector <uint8_t> payload;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Frame"
+					 * @brief Конструктор структуры кадра WebSocket
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Frame"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -281,10 +281,10 @@ namespace awh {
 					uint16_t windowBits;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Direction"
+					 * @brief Конструктор структуры параметров одного направления permessage-deflate (RFC 7692)
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Direction"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -332,10 +332,10 @@ namespace awh {
 					vector <uint8_t> pending;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Context"
+					 * @brief Конструктор структуры контекста разбора и сборки
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Context"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -357,10 +357,10 @@ namespace awh {
 					uint16_t maxWindowBits;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Status"
+					 * @brief Конструктор структуры статуса рукопожатия между клиентом и сервером
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Status"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -406,10 +406,10 @@ namespace awh {
 					vector <string> subprotocols;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Handshake"
+					 * @brief Конструктор структуры параметров рукопожатия
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Handshake"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
@@ -747,20 +747,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Websocket"
+				 * @brief Конструктор класса Пространство имён протоколов
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Websocket"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Websocket() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Websocket"
+				 * @brief Деструктор класса Пространство имён протоколов
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Websocket"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

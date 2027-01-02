@@ -444,7 +444,7 @@ namespace {
 		// Параметры однорангового узла
 		unique_ptr <net::attr_net_t> peer;
 		/**
-		 * @brief Конструктор структуры "Host"
+		 * @brief Конструктор структуры Уровни транспортной безопасности
 		 *
 		 */
 		explicit Host() noexcept :
@@ -462,7 +462,7 @@ namespace {
 		// Буфер ALPN-протоколов
 		vector <uint8_t> buffer;
 		/**
-		 * @brief Конструктор структуры "ALPN"
+		 * @brief Конструктор по умолчанию структуры ALPN-протокола
 		 *
 		 */
 		explicit ALPN() noexcept : id(0) {}
@@ -477,13 +477,13 @@ namespace {
 		// Функция обратного вызова при изменении состояния
 		::tls::coder::state_callback_t state;
 		/**
-		 * @brief Конструктор структуры "Callback"
+		 * @brief Конструктор структуры обратных вызовов для проверки учётных данных (сервер)
 		 *
 		 */
 		explicit Callback() noexcept :
 		 error(nullptr), state(nullptr) {}
 		/**
-		 * @brief Деструктор структуры "Callback"
+		 * @brief Деструктор структуры обратных вызовов
 		 *
 		 */
 		virtual ~Callback() noexcept = default;
@@ -500,7 +500,7 @@ namespace {
 		// Функция обратного вызова получения снимка браузера приславшего ClientHello
 		::tls::coder::fingerprint_callback_t fingerprint;
 		/**
-		 * @brief Конструктор структуры "Callback_Transfer"
+		 * @brief Конструктор структуры обратных вызовов контроля передачи данных
 		 *
 		 */
 		explicit Callback_Transfer() noexcept :
@@ -536,12 +536,12 @@ namespace {
 			void erase(members_t & members) noexcept;
 		public:
 			/**
-			 * @brief Деструктор класса "Member"
+			 * @brief Деструктор класса Инкапсулируем статические типы данных в пространство имён
 			 *
 			 */
 			virtual ~Member() noexcept = default;
 			/**
-			 * @brief Конструктор класса "Member"
+			 * @brief Конструктор класса Инкапсулируем статические типы данных в пространство имён
 			 *
 			 */
 			explicit Member(const layer_t layer) noexcept :
@@ -616,7 +616,7 @@ namespace {
 		// Настройки ALPS по прикладным протоколам
 		vector <pair <string, vector <uint8_t>>> alps;
 		/**
-		 * @brief Конструктор структуры "Contex_Template_Security"
+		 * @brief Конструктор структуры шаблона контекста безопасности
 		 *
 		 */
 		explicit Contex_Template_Security() noexcept :
@@ -626,7 +626,7 @@ namespace {
 		 lowest(0x0303), highest(0x0304), host{""},
 		 alpsType(nts::extension::type_t::SETTINGS) {}
 		/**
-		 * @brief Деструктор структуры "Contex_Template_Security"
+		 * @brief Деструктор структуры шаблона контекста безопасности
 		 *
 		 */
 		~Contex_Template_Security() noexcept = default;
@@ -664,14 +664,14 @@ namespace {
 		// Связь сервера протокола TLS
 		unique_ptr <nts::server::context_t> server;
 		/**
-		 * @brief Конструктор структуры "Content_Transfer_Layer"
+		 * @brief Конструктор структуры транспортного уровня передачи
 		 *
 		 */
 		explicit Content_Transfer_Layer() noexcept :
 		 member_t(layer_t::CTL),
 		 cts(nullptr), client(nullptr), server(nullptr) {}
 		/**
-		 * @brief Деструктор структуры "Content_Transfer_Layer"
+		 * @brief Деструктор структуры транспортного уровня передачи
 		 *
 		 */
 		~Content_Transfer_Layer() noexcept = default;
@@ -760,7 +760,7 @@ namespace {
 			bool garbage() const noexcept;
 		public:
 			/**
-			 * @brief Конструктор класса "Guard_Transport_Layer_Security"
+			 * @brief Конструктор класса Инкапсулируем статические типы данных в пространство имён
 			 *
 			 * @param member объект участника обмена защищёнными данными
 			 *
@@ -779,7 +779,7 @@ namespace {
 			Guard_Transport_Layer_Security & operator = (const Guard_Transport_Layer_Security &) = delete;
 		public:
 			/**
-			 * @brief Деструктор класса "Guard_Transport_Layer_Security"
+			 * @brief Деструктор класса Инкапсулируем статические типы данных в пространство имён
 			 *
 			 */
 			~Guard_Transport_Layer_Security() noexcept;
@@ -803,7 +803,7 @@ namespace {
 		);
 	}
 	/**
-	 * @brief Конструктор класса "Guard_Transport_Layer_Security"
+	 * @brief Конструктор класса Инкапсулируем статические типы данных в пространство имён
 	 *
 	 * @param member объект участника обмена защищёнными данными
 	 *
@@ -822,7 +822,7 @@ namespace {
 		this->_member->refs.fetch_add(1, std::memory_order_relaxed);
 	}
 	/**
-	 * @brief Деструктор класса "Guard_Transport_Layer_Security"
+	 * @brief Деструктор: выходим из функции из деструктора - закрепление не выполнялось
 	 *
 	 */
 	Guard_Transport_Layer_Security::~Guard_Transport_Layer_Security() noexcept {
@@ -913,7 +913,7 @@ namespace ssl {
 				Pin(Pin &&) noexcept = delete;
 			public:
 				/**
-				 * @brief Конструктор класса "Pin"
+				 * @brief Конструктор класса Закрепление участника в глобальном реестре TLS
 				 *
 				 * @param member объект участника обмена защищёнными данными
 				 *
@@ -2449,19 +2449,19 @@ namespace compressor {
 };
 
 /**
- * @brief Конструктор структуры "CipherInfo"
+ * @brief Конструктор структуры информации о шифре
  *
  */
 awh::tls::coder::CipherInfo::CipherInfo() noexcept :
  tls13(false), name{""}, origin{""}, cipher(cipher_t::UNKNOWN) {}
 
 /**
- * @brief Конструктор структуры "ALPN"
+ * @brief Конструктор по умолчанию структуры ALPN-протокола
  *
  */
 awh::tls::coder::ALPN::ALPN() noexcept : id(0), protocol{""} {}
 /**
- * @brief Конструктор структуры "ALPN"
+ * @brief Конструктор структуры ALPN-протокола с заданными параметрами
  *
  * @param id       идентификатор ALPN-протокола
  * @param protocol название ALPN-протокола

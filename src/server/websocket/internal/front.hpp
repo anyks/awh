@@ -310,7 +310,7 @@ namespace awh {
 				virtual bool sendFrame(const uint64_t sid, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept;
 			public:
 				/**
-				 * @brief Конструктор класса "Front"
+				 * @brief Конструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 * @param server фасад сервера WebSocket
 				 * @param eid    идентификатор события соединения
@@ -318,7 +318,7 @@ namespace awh {
 				 */
 				explicit Front(websocket_t & server, const event::id_t eid) noexcept;
 				/**
-				 * @brief Деструктор класса "Front"
+				 * @brief Деструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 */
 				virtual ~Front() noexcept;
@@ -387,7 +387,7 @@ namespace awh {
 				void read(const uint8_t * buffer, const size_t size) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор класса "Http1"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/1.1
 				 *
 				 * @param server фасад сервера WebSocket
 				 * @param eid    идентификатор события соединения
@@ -523,7 +523,7 @@ namespace awh {
 				bool sendFrame(const uint64_t sid, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор класса "Http2"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/2
 				 *
 				 * @param server фасад сервера WebSocket
 				 * @param eid    идентификатор события соединения
@@ -700,7 +700,7 @@ namespace awh {
 				bool sendFrame(const uint64_t sid, const proto::websocket_t::opcode_t opcode, const vector <uint8_t> & payload, const bool fin) noexcept override;
 			public:
 				/**
-				 * @brief Конструктор класса "Http3"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/3
 				 *
 				 * @param server фасад сервера WebSocket
 				 * @param eid    идентификатор события соединения

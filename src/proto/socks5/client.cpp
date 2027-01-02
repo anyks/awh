@@ -109,7 +109,7 @@ namespace {
 		// Тип адреса
 		uint8_t atyp;
 		/**
-		 * @brief Конструктор структуры "UDP"
+		 * @brief Конструктор структуры Упаковка структуры заголовка пакета для UDP протокола
 		 *
 		 */
 		explicit UDP() noexcept :
@@ -131,7 +131,7 @@ namespace {
 		// Статус авторизации на сервере
 		uint8_t status;
 		/**
-		 * @brief Конструктор структуры "Auth"
+		 * @brief Конструктор структуры Упаковка структуры заголовка авторизации
 		 *
 		 */
 		explicit Auth() noexcept :
@@ -153,7 +153,7 @@ namespace {
 		// Выбранный метод сервера
 		uint8_t method;
 		/**
-		 * @brief Конструктор структуры "Header"
+		 * @brief Конструктор класса HTTP-заголовка
 		 *
 		 */
 		explicit Header() noexcept :
@@ -175,7 +175,7 @@ namespace {
 		// Порт сервера
 		uint16_t port;
 		/**
-		 * @brief Конструктор структуры "IPv4"
+		 * @brief Конструктор структуры Упаковка структуры IPv4 адреса сервера
 		 *
 		 */
 		explicit IPv4() noexcept : host(0), port(0) {}
@@ -196,7 +196,7 @@ namespace {
 		// Порт сервера
 		uint16_t port;
 		/**
-		 * @brief Конструктор структуры "IPv6"
+		 * @brief Конструктор структуры Упаковка структуры IPv6 адреса сервера
 		 *
 		 */
 		explicit IPv6() noexcept : host{0}, port(0) {}
@@ -221,7 +221,7 @@ namespace {
 		// Тип подключения
 		uint8_t type;
 		/**
-		 * @brief Конструктор структуры "Response"
+		 * @brief Конструктор структуры ответа от удалённого сервера на запрос ICMP-клиента
 		 *
 		 */
 		explicit Response() noexcept :
@@ -971,13 +971,13 @@ void awh::proto::socks5::Client::setUser(const string & username, const string &
 	this->_password = (password.length() <= 0xFF) ? password : password.substr(0, 0xFF);
 }
 /**
- * @brief Конструктор класса "Client"
+ * @brief Конструктор структуры для управления состоянием ICMP-клиента
  *
  */
 awh::proto::socks5::Client::Client() noexcept :
  socks5_t(), _username{""}, _password{""} {}
 /**
- * @brief Деструктор класса "Client"
+ * @brief Деструктор структуры для управления состоянием NTP-клиента
  *
  */
 awh::proto::socks5::Client::~Client() noexcept = default;

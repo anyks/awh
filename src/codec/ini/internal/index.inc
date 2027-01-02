@@ -376,7 +376,7 @@ namespace awh {
 					}
 				public:
 				/**
-				 * @brief Конструктор класса "Slot"
+				 * @brief Конструктор структуры параметров передачи данных
 				 *
 				 */
 				explicit Slot() noexcept : occupied(false), first(0), length(0), value(0), key{} {}
@@ -501,7 +501,7 @@ namespace awh {
 					}
 				public:
 					/**
-					 * @brief Конструктор класса "Slot"
+					 * @brief Конструктор структуры параметров передачи данных
 					 *
 					 */
 					explicit Slot() noexcept : state(FREE), count(0), length(0), section(0), items{}, key{} {}
@@ -793,7 +793,7 @@ namespace awh {
 				return (* this);
 			}
 			/**
-			 * @brief Конструктор класса "Index"
+			 * @brief Конструктор класса оглавления контейнера
 			 *
 			 */
 			Index::Index() noexcept : capacity(0), occupied(0), slots(nullptr) {}
@@ -822,7 +822,7 @@ namespace awh {
 				(* this) = index;
 			}
 			/**
-			 * @brief Деструктор класса "Index"
+			 * @brief Деструктор класса оглавления контейнера
 			 *
 			 */
 			Index::~Index() noexcept {
@@ -1338,7 +1338,7 @@ namespace awh {
 				return (* this);
 			}
 			/**
-			 * @brief Конструктор класса "Records"
+			 * @brief Конструктор класса Перечень объявлений свойства, слотом держимый
 			 *
 			 */
 			Records::Records() noexcept : capacity(0), occupied(0), buried(0), slots(nullptr) {}
@@ -1369,7 +1369,7 @@ namespace awh {
 				(* this) = records;
 			}
 			/**
-			 * @brief Деструктор класса "Records"
+			 * @brief Деструктор класса Перечень объявлений свойства, слотом держимый
 			 *
 			 */
 			Records::~Records() noexcept {

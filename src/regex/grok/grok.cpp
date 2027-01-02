@@ -1931,7 +1931,7 @@ bool awh::Grok::load(string_view record, vector <exp_t> & result) const noexcept
 	return true;
 }
 /**
- * @brief Конструктор класса "Grok"
+ * @brief Конструктор класса разбора текста по шаблонам Grok
  *
  */
 awh::Grok::Grok() noexcept :
@@ -1946,7 +1946,7 @@ awh::Grok::Grok() noexcept :
 		this->_patterns.emplace(grok::PATTERNS[i].name, grok::PATTERNS[i].body);
 }
 /**
- * @brief Деструктор класса "Grok"
+ * @brief Деструктор класса разбора текста по шаблонам Grok
  *
  */
 awh::Grok::~Grok() noexcept = default;

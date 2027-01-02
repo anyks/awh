@@ -580,10 +580,10 @@ namespace awh {
 			unordered_map <string, vector <uint32_t>> names;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Expression"
+			 * @brief Конструктор структуры Скомпилированное регулярное выражение
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Expression"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */
@@ -1024,20 +1024,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Engine"
+				 * @brief Конструктор класса движка регулярных выражений
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Engine"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Engine() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Engine"
+				 * @brief Деструктор класса движка регулярных выражений
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Engine"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

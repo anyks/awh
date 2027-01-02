@@ -245,10 +245,10 @@ namespace awh {
 					size_t given;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "State"
+					 * @brief Конструктор структуры состояния буфера DATA
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "State"
+					 * @brief Constructor of the structure DATA buffer state
 					 *
 					 * \~
 					 */
@@ -279,10 +279,10 @@ namespace awh {
 					struct Record * queue;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Record"
+					 * @brief Конструктор структуры Собранное событие разбора
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Record"
+					 * @brief Constructor of the structure collected parsing event
 					 *
 					 * \~
 					 */
@@ -660,10 +660,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Guard"
+				 * @brief Конструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Guard"
+				 * @brief Constructor of the class memory allocator namespace
 				 *
 				 * \~
 				 */
@@ -713,10 +713,10 @@ namespace awh {
 					size_t offset;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "State"
+					 * @brief Конструктор структуры состояния буфера DATA
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "State"
+					 * @brief Constructor of the structure DATA buffer state
 					 *
 					 * \~
 					 */
@@ -969,10 +969,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Quarantine"
+				 * @brief Конструктор класса карантина освобождённой памяти
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Quarantine"
+				 * @brief Constructor of the class freed memory quarantine
 				 *
 				 * \~
 				 */

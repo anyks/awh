@@ -94,54 +94,54 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Range"
+ * @brief Конструктор структуры диапазона подтверждённых номеров пакетов [low, high]
  *
  */
 awh::proto::quic::frame::Range::Range() noexcept : low(0), high(0) {}
 
 /**
- * @brief Конструктор структуры "Ack"
+ * @brief Конструктор структуры фрейма ACK (RFC 9000 §19.3), диапазоны декодированы в абсолютные номера
  *
  */
 awh::proto::quic::frame::Ack::Ack() noexcept :
  hasEcn(false), delay(0), ect0(0), ect1(0), ce(0) {}
 
 /**
- * @brief Конструктор структуры "Reset_Stream"
+ * @brief Конструктор структуры фрейма RESET_STREAM (RFC 9000 §19.4)
  *
  */
 awh::proto::quic::frame::Reset_Stream::Reset_Stream() noexcept :
  streamId(0), code(0), finalSize(0) {}
 
 /**
- * @brief Конструктор структуры "Stop_Sending"
+ * @brief Конструктор структуры фрейма STOP_SENDING (RFC 9000 §19.5)
  *
  */
 awh::proto::quic::frame::Stop_Sending::Stop_Sending() noexcept :
  streamId(0), code(0) {}
 
 /**
- * @brief Конструктор структуры "Crypto"
+ * @brief Конструктор структуры фрейма CRYPTO (RFC 9000 §19.6)
  *
  */
 awh::proto::quic::frame::Crypto::Crypto() noexcept : offset(0), data{""} {}
 
 /**
- * @brief Конструктор структуры "Stream"
+ * @brief Конструктор класса состояния одного потока (RFC 9113 §5.1)
  *
  */
 awh::proto::quic::frame::Stream::Stream() noexcept :
  fin(false), streamId(0), offset(0), data{""} {}
 
 /**
- * @brief Конструктор структуры "New_Connection_Id"
+ * @brief Конструктор структуры фрейма NEW_CONNECTION_ID (RFC 9000 §19.15)
  *
  */
 awh::proto::quic::frame::New_Connection_Id::New_Connection_Id() noexcept :
  seq(0), retirePriorTo(0), resetToken{0} {}
 
 /**
- * @brief Конструктор структуры "Connection_Close"
+ * @brief Конструктор структуры фрейма CONNECTION_CLOSE (RFC 9000 §19.19)
  *
  */
 awh::proto::quic::frame::Connection_Close::Connection_Close() noexcept :

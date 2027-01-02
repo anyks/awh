@@ -116,7 +116,7 @@ namespace awh {
 					}
 				public:
 					/**
-					 * @brief Конструктор класса "Scratch"
+					 * @brief Конструктор класса Максимальное количество десятичных цифр точного преобразования
 					 *
 					 * @param size размер требуемого буфера данных в байтах
 					 *
@@ -346,12 +346,12 @@ namespace awh {
 					}
 				public:
 					/**
-					 * @brief Конструктор класса "Buffer"
+					 * @brief Конструктор структуры бинарного буфера адреса постоянной ёмкости
 					 *
 					 */
 					explicit Buffer() noexcept : _size(0), _data(nullptr) {}
 					/**
-					 * @brief Конструктор класса "Buffer"
+					 * @brief Конструктор класса буфера данных переменного размера
 					 *
 					 * @param size размер требуемого буфера данных в байтах
 					 *
@@ -535,7 +535,7 @@ namespace awh {
 					}
 				public:
 					/**
-					 * @brief Конструктор класса "Limbs"
+					 * @brief Конструктор класса Основание системы счисления разрядов длинной арифметики
 					 *
 					 * @param count требуемое количество разрядов буфера
 					 * @param clear флаг обнуления выделенного буфера разрядов
@@ -7172,7 +7172,7 @@ AWH_BIGNUM_CTOR_REAL(long double)
  */
 template <uint16_t BYTES, awh::bignum::type_t TYPE>
 /**
- * @brief Конструктор класса "BigNum"
+ * @brief Конструктор по умолчанию класса длинного числа произвольной разрядности
  *
  */
 awh::BigNum <BYTES, TYPE>::BigNum() noexcept : _data{} {}
@@ -7218,7 +7218,7 @@ awh::BigNum <BYTES, TYPE>::BigNum(BigNum && num) noexcept : _data(num._data) {
  */
 template <uint16_t BYTES, awh::bignum::type_t TYPE>
 /**
- * @brief Конструктор класса "BigNum"
+ * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
  *
  * @param text строка числа для установки
  *
@@ -7236,7 +7236,7 @@ awh::BigNum <BYTES, TYPE>::BigNum(const char * text) noexcept : _data{} {
  */
 template <uint16_t BYTES, awh::bignum::type_t TYPE>
 /**
- * @brief Конструктор класса "BigNum"
+ * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
  *
  * @param text строка числа для установки
  *
@@ -7254,7 +7254,7 @@ awh::BigNum <BYTES, TYPE>::BigNum(const string & text) noexcept : _data{} {
  */
 template <uint16_t BYTES, awh::bignum::type_t TYPE>
 /**
- * @brief Конструктор класса "BigNum"
+ * @brief Конструктор класса длинного числа произвольной разрядности с заданными параметрами
  *
  * @param text строка числа для установки
  *
@@ -7272,7 +7272,7 @@ awh::BigNum <BYTES, TYPE>::BigNum(string_view text) noexcept : _data{} {
  */
 template <uint16_t BYTES, awh::bignum::type_t TYPE>
 /**
- * @brief Деструктор класса "BigNum"
+ * @brief Деструктор класса длинного числа произвольной разрядности
  *
  */
 awh::BigNum <BYTES, TYPE>::~BigNum() noexcept {}

@@ -96,14 +96,14 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Mode_Digest"
+ * @brief Конструктор структуры режима работы схемы авторизации
  *
  */
 awh::proto::http::Authorization::Mode_Digest::Mode_Digest() noexcept :
  qop(false), sess(false), authInt(false), stamp(0) {}
 
 /**
- * @brief Конструктор структуры "Digest"
+ * @brief Конструктор структуры параметров Digest-авторизации
  *
  */
 awh::proto::http::Authorization::Digest::Digest() noexcept :
@@ -115,13 +115,13 @@ awh::proto::http::Authorization::Digest::Digest() noexcept :
  issuedOpaque{""} {}
 
 /**
- * @brief Конструктор структуры "Sign_Date"
+ * @brief Конструктор структуры даты подписи HMAC (RFC 9421)
  *
  */
 awh::proto::http::Authorization::Sign_Date::Sign_Date() noexcept : created(0), expires(0) {}
 
 /**
- * @brief Конструктор структуры "Sign"
+ * @brief Конструктор структуры параметров авторизации подписью HMAC (RFC 9421)
  *
  */
 awh::proto::http::Authorization::Sign::Sign() noexcept :
@@ -131,7 +131,7 @@ awh::proto::http::Authorization::Sign::Sign() noexcept :
  signature{""}, inputLabel{""} {}
 
 /**
- * @brief Конструктор структуры "Callback"
+ * @brief Конструктор структуры обратных вызовов для проверки учётных данных (сервер)
  *
  */
 awh::proto::http::Authorization::Callback::Callback() noexcept :
@@ -139,7 +139,7 @@ awh::proto::http::Authorization::Callback::Callback() noexcept :
  extractPass(nullptr), checkUser(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Mode_Params"
+ * @brief Конструктор структуры режима работы параметров авторизации
  *
  */
 awh::proto::http::Authorization::Mode_Params::Mode_Params() noexcept :
@@ -149,7 +149,7 @@ awh::proto::http::Authorization::Mode_Params::Mode_Params() noexcept :
  nonceMaxAge(1800), signStrictMaxAge(300) {}
 
 /**
- * @brief Конструктор структуры "Params"
+ * @brief Конструктор структуры общих параметров авторизации
  *
  */
 awh::proto::http::Authorization::Params::Params() noexcept :
@@ -288,7 +288,7 @@ bool awh::proto::http::Authorization::Scheme::parse([[maybe_unused]] const strin
 	return this->parse(header);
 }
 /**
- * @brief Конструктор класса "Scheme"
+ * @brief Конструктор класса Абстрактный интерфейс схемы авторизации (внутренняя стратегия)
  *
  * @param owner  сторона работы (клиент/сервер)
  * @param params общие параметры авторизации
@@ -298,7 +298,7 @@ bool awh::proto::http::Authorization::Scheme::parse([[maybe_unused]] const strin
 awh::proto::http::Authorization::Scheme::Scheme(const owner_t owner, params_t & params, const crypto_t * crypto) noexcept :
  _owner(owner), _params(params), _crypto(crypto) {}
 /**
- * @brief Деструктор класса "Scheme"
+ * @brief Деструктор класса Абстрактный интерфейс схемы авторизации (внутренняя стратегия)
  *
  */
 awh::proto::http::Authorization::Scheme::~Scheme() noexcept {}
@@ -973,7 +973,7 @@ void awh::proto::http::Authorization::callbackCheckUser(function <bool (const st
 	this->_params.callback.checkUser = ::move(callback);
 }
 /**
- * @brief Конструктор класса "Authorization"
+ * @brief Конструктор класса Единый класс HTTP-авторизации (клиент/сервер)
  *
  * @param owner сторона работы (клиент/сервер)
  *
@@ -981,7 +981,7 @@ void awh::proto::http::Authorization::callbackCheckUser(function <bool (const st
 awh::proto::http::Authorization::Authorization(const owner_t owner) noexcept :
  _type(type_t::NONE), _owner(owner), _crypto(), _scheme(nullptr) {}
 /**
- * @brief Деструктор класса "Authorization"
+ * @brief Деструктор класса Единый класс HTTP-авторизации (клиент/сервер)
  *
  */
 awh::proto::http::Authorization::~Authorization() noexcept = default;

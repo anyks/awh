@@ -95,7 +95,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Record"
+ * @brief Конструктор структуры Собранное событие разбора
  *
  */
 awh::codec::xml::Document::Record::Record() noexcept :
@@ -1390,14 +1390,14 @@ void awh::codec::xml::Document::clear() noexcept {
 	this->_errorLocation = location_t();
 }
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор по умолчанию класса дерева документа
  *
  */
 awh::codec::xml::Document::Document() noexcept :
  _stamp(0), _encoding(encoding_t::NONE),
  _error(error_t::NONE), _storage{""} {}
 /**
- * @brief Конструктор класса "Document"
+ * @brief Конструктор класса дерева документа с заданными параметрами
  *
  * @param settings настройки разбора документа
  *
@@ -1409,7 +1409,7 @@ awh::codec::xml::Document::Document(const settings_t & settings) noexcept :
 	this->settings(settings);
 }
 /**
- * @brief Деструктор класса "Document"
+ * @brief Деструктор класса дерева документа
  *
  */
 awh::codec::xml::Document::~Document() noexcept {
@@ -2153,20 +2153,20 @@ bool awh::codec::xml::Node::has(const string_view local, const string_view uri) 
 	return false;
 }
 /**
- * @brief Конструктор класса "Node"
+ * @brief Конструктор структуры Узел дерева документа
  *
  */
 awh::codec::xml::Node::Node() noexcept :
  _id(INVALID_NODE), _stamp(0), _document(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Property"
+ * @brief Конструктор структуры записи атрибута в арене дерева разметки
  *
  */
 awh::codec::xml::Document::Property::Property() noexcept : defaulted(false) {}
 
 /**
- * @brief Конструктор структуры "Entry"
+ * @brief Конструктор структуры записи отображения имён: первый узел с именем и число одноимённых
  *
  * @param first номер первого узла разметки с этим именем
  *

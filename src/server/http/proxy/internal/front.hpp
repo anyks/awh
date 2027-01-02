@@ -489,13 +489,13 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Front"
+				 * @brief Конструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 * @param server фасад прокси-сервера
 				 * @param eid    идентификатор события соединения
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Front"
+				 * @brief Constructor of the class WebSocket protocol server
 				 *
 				 * @param server proxy server facade
 				 * @param eid    connection event identifier
@@ -505,10 +505,10 @@ namespace awh {
 				explicit Front(http_proxy_t & server, const event::id_t eid) noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Front"
+				 * @brief Деструктор класса сервера для работы с протоколом WebSocket
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Front"
+				 * @brief Destructor of the class WebSocket protocol server
 				 *
 				 * \~
 				 */
@@ -772,13 +772,13 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Http2"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/2
 				 *
 				 * @param server фасад прокси-сервера
 				 * @param eid    идентификатор события соединения
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Http2"
+				 * @brief Constructor of the class HTTP/2 connection protocol front
 				 *
 				 * @param server proxy server facade
 				 * @param eid    connection event identifier
@@ -1243,13 +1243,13 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Http3"
+				 * @brief Конструктор класса протокольного фронта соединения HTTP/3
 				 *
 				 * @param server фасад прокси-сервера
 				 * @param eid    идентификатор события соединения
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Http3"
+				 * @brief Constructor of the class HTTP/3 connection protocol front
 				 *
 				 * @param server proxy server facade
 				 * @param eid    connection event identifier

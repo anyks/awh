@@ -35,7 +35,7 @@
 using namespace std;
 
 /**
- * @brief Конструктор структуры "Stream"
+ * @brief Конструктор класса состояния одного потока (RFC 9113 §5.1)
  *
  */
 awh::client::HttpProxy::Front::Stream::Stream() noexcept :
@@ -514,7 +514,7 @@ awh::client::HttpProxy::Front::Front(http_proxy_t & owner) noexcept :
  _failed(false), _aborted(false), _flushing(false),
  _sid(proto::quic::connection_t::INVALID_STREAM), _owner(owner) {}
 /**
- * @brief Деструктор класса "Front"
+ * @brief Деструктор: очищает сервера для работы с протоколом WebSocket
  *
  */
 awh::client::HttpProxy::Front::~Front() noexcept {

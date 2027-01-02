@@ -1382,7 +1382,7 @@ awh::codec::ini::value_t & awh::codec::ini::Value::operator = (value_t && value)
 	return (* this);
 }
 /**
- * @brief Конструктор класса "Value"
+ * @brief Конструктор по умолчанию класса ссылки на значение документа
  *
  */
 awh::codec::ini::Value::Value() noexcept :
@@ -2990,7 +2990,7 @@ awh::codec::ini::Value awh::codec::ini::Builder::finish() noexcept {
 	return result;
 }
 /**
- * @brief Конструктор класса "Builder"
+ * @brief Конструктор класса потоковой сборки владеющего значения ABC
  *
  */
 awh::codec::ini::Builder::Builder() noexcept : _done(false), _keyed(false) {}

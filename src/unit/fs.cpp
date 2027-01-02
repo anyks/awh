@@ -366,12 +366,12 @@ bool awh::unit::Filesystem::setBufferSize(const event::id_t eid, const event::ac
 	return engine::buffer::size::set(eid, action, size);
 }
 /**
- * @brief Конструктор класса "Filesystem"
+ * @brief Конструктор класса узла файловой системы
  *
  */
 awh::unit::Filesystem::Filesystem() noexcept : unit_t() {}
 /**
- * @brief Деструктор класса "Filesystem"
+ * @brief Деструктор класса узла файловой системы
  *
  */
 awh::unit::Filesystem::~Filesystem() noexcept {

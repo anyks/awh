@@ -110,7 +110,7 @@ namespace awh {
 				string_view name;
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Entry"
+				 * @brief Конструктор структуры Запись словаря расширений
 				 *
 				 * @param type  вид значения ключа расширения
 				 * @param limit предел длины значения в байтах, нулём отсутствующий
@@ -118,7 +118,7 @@ namespace awh {
 				 * @param name  полное имя ключа расширения
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Entry"
+				 * @brief Constructor of the structure
 				 *
 				 * @param type  kind of the value of the key of an extension
 				 * @param limit limit of the length of the value in bytes, zero standing for its absence

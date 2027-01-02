@@ -918,13 +918,13 @@ void awh::codec::abc::Packer::settings(const settings_t & settings) noexcept {
 	this->_settings = settings;
 }
 /**
- * @brief Конструктор класса "Packer"
+ * @brief Конструктор класса укладки и снятия кадра
  *
  */
 awh::codec::abc::Packer::Packer() noexcept :
  _error(error_t::NONE), _compressor(nullptr), _crypto(nullptr) {}
 /**
- * @brief Конструктор структуры "Chunk"
+ * @brief Конструктор структуры Снятые сведения о кадре
  *
  */
 awh::codec::abc::Chunk::Chunk() noexcept :

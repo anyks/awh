@@ -30,7 +30,7 @@
 using namespace std;
 
 /**
- * @brief Конструктор класса "Provider"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param direct направление трафика (запрос/ответ)
  *
@@ -38,7 +38,7 @@ using namespace std;
 awh::proto::http::Provider::Provider(const direct_t direct) noexcept :
  version(version_t::HTTP1_1), direct(direct) {}
 /**
- * @brief Конструктор класса "Provider"
+ * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
  *
  * @param direct  направление трафика (запрос/ответ)
  * @param version версия протокола
@@ -182,13 +182,13 @@ awh::proto::http::Request::Request(const request_t & request) noexcept : provide
 	this->version = request.version;
 }
 /**
- * @brief Конструктор класса "Request"
+ * @brief Конструктор по умолчанию класса HTTP-запроса клиента
  *
  */
 awh::proto::http::Request::Request() noexcept :
  provider_t(direct_t::REQUEST, version_t::HTTP1_1), uri{""}, method(method_t::NONE), methodName{""}, protocol{""} {}
 /**
- * @brief Конструктор класса "Request"
+ * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
  *
  * @param uri параметры URI-запроса
  *
@@ -196,7 +196,7 @@ awh::proto::http::Request::Request() noexcept :
 awh::proto::http::Request::Request(const string & uri) noexcept :
  provider_t(direct_t::REQUEST, version_t::HTTP1_1), uri{uri}, method(method_t::NONE), methodName{""}, protocol{""} {}
 /**
- * @brief Конструктор класса "Request"
+ * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
  *
  * @param method метод запроса клиента
  *
@@ -204,7 +204,7 @@ awh::proto::http::Request::Request(const string & uri) noexcept :
 awh::proto::http::Request::Request(const method_t method) noexcept :
  provider_t(direct_t::REQUEST, version_t::HTTP1_1), uri{""}, method(method), methodName{""}, protocol{""} {}
 /**
- * @brief Конструктор класса "Request"
+ * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
  *
  * @param version версия протокола
  *
@@ -212,7 +212,7 @@ awh::proto::http::Request::Request(const method_t method) noexcept :
 awh::proto::http::Request::Request(const version_t version) noexcept :
  provider_t(direct_t::REQUEST, version), uri{""}, method(method_t::NONE), methodName{""}, protocol{""} {}
 /**
- * @brief Конструктор класса "Request"
+ * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
  *
  * @param method метод запроса клиента
  * @param uri    параметры URI-запроса
@@ -221,7 +221,7 @@ awh::proto::http::Request::Request(const version_t version) noexcept :
 awh::proto::http::Request::Request(const method_t method, const string & uri) noexcept :
  provider_t(direct_t::REQUEST, version_t::HTTP1_1), uri{uri}, method(method), methodName{""}, protocol{""} {}
 /**
- * @brief Конструктор класса "Request"
+ * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
  *
  * @param version версия протокола
  * @param uri     параметры URI-запроса
@@ -230,7 +230,7 @@ awh::proto::http::Request::Request(const method_t method, const string & uri) no
 awh::proto::http::Request::Request(const version_t version, const string & uri) noexcept :
  provider_t(direct_t::REQUEST, version), uri{uri}, method(method_t::NONE), methodName{""}, protocol{""} {}
 /**
- * @brief Конструктор класса "Request"
+ * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
  *
  * @param version версия протокола
  * @param method  метод запроса клиента
@@ -239,7 +239,7 @@ awh::proto::http::Request::Request(const version_t version, const string & uri) 
 awh::proto::http::Request::Request(const version_t version, const method_t method) noexcept :
  provider_t(direct_t::REQUEST, version), uri{""}, method(method), methodName{""}, protocol{""} {}
 /**
- * @brief Конструктор класса "Request"
+ * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
  *
  * @param version версия протокола
  * @param method  метод запроса клиента
@@ -366,13 +366,13 @@ awh::proto::http::Response::Response(const response_t & response) noexcept : pro
 	this->version = response.version;
 }
 /**
- * @brief Конструктор класса "Response"
+ * @brief Конструктор структуры ответа от удалённого сервера на запрос ICMP-клиента
  *
  */
 awh::proto::http::Response::Response() noexcept :
  provider_t(direct_t::RESPONSE, version_t::HTTP1_1), code(0), message{""} {}
 /**
- * @brief Конструктор класса "Response"
+ * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
  *
  * @param code код ответа сервера
  *
@@ -380,7 +380,7 @@ awh::proto::http::Response::Response() noexcept :
 awh::proto::http::Response::Response(const uint16_t code) noexcept :
  provider_t(direct_t::RESPONSE, version_t::HTTP1_1), code(code), message{""} {}
 /**
- * @brief Конструктор класса "Response"
+ * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
  *
  * @param message сообщение сервера
  *
@@ -388,7 +388,7 @@ awh::proto::http::Response::Response(const uint16_t code) noexcept :
 awh::proto::http::Response::Response(const string & message) noexcept :
  provider_t(direct_t::RESPONSE, version_t::HTTP1_1), code(0), message{message} {}
 /**
- * @brief Конструктор класса "Response"
+ * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
  *
  * @param version версия протокола
  *
@@ -396,7 +396,7 @@ awh::proto::http::Response::Response(const string & message) noexcept :
 awh::proto::http::Response::Response(const version_t version) noexcept :
  provider_t(direct_t::RESPONSE, version), code(0), message{""} {}
 /**
- * @brief Конструктор класса "Response"
+ * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
  *
  * @param code    код ответа сервера
  * @param message сообщение сервера
@@ -405,7 +405,7 @@ awh::proto::http::Response::Response(const version_t version) noexcept :
 awh::proto::http::Response::Response(const uint16_t code, const string & message) noexcept :
  provider_t(direct_t::RESPONSE, version_t::HTTP1_1), code(code), message{message} {}
 /**
- * @brief Конструктор класса "Response"
+ * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
  *
  * @param version версия протокола
  * @param code    код ответа сервера
@@ -414,7 +414,7 @@ awh::proto::http::Response::Response(const uint16_t code, const string & message
 awh::proto::http::Response::Response(const version_t version, const uint16_t code) noexcept :
  provider_t(direct_t::RESPONSE, version), code(code), message{""} {}
 /**
- * @brief Конструктор класса "Response"
+ * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
  *
  * @param version версия протокола
  * @param message сообщение сервера
@@ -423,7 +423,7 @@ awh::proto::http::Response::Response(const version_t version, const uint16_t cod
 awh::proto::http::Response::Response(const version_t version, const string & message) noexcept :
  provider_t(direct_t::RESPONSE, version), code(0), message{message} {}
 /**
- * @brief Конструктор класса "Response"
+ * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
  *
  * @param version версия протокола
  * @param code    код ответа сервера

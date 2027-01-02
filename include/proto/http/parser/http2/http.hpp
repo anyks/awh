@@ -426,10 +426,10 @@ namespace awh {
 						uint32_t maxContinuationFrames;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Limits"
+						 * @brief Конструктор структуры ограничений безопасности парсера HTTP/2
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Limits"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -469,10 +469,10 @@ namespace awh {
 						uint32_t noRfc7540Priorities;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1001,10 +1001,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Ratelim"
+							 * @brief Конструктор класса token-bucket для ограничения частоты событий (защита от flood)
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Ratelim"
+							 * @brief Constructor of the class
 							 *
 							 * \~
 							 */
@@ -1293,10 +1293,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Stream"
+							 * @brief Конструктор класса состояния одного потока (RFC 9113 §5.1)
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Stream"
+							 * @brief Constructor of the class
 							 *
 							 * \~
 							 */
@@ -1323,10 +1323,10 @@ namespace awh {
 						ratelim_t prio;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Ratelims"
+						 * @brief Конструктор структуры rate-лимитов
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Ratelims"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1352,10 +1352,10 @@ namespace awh {
 						int32_t localInit;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Window"
+						 * @brief Конструктор структуры окон flow control соединения
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Window"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1415,10 +1415,10 @@ namespace awh {
 						size_t outputPos;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Buffer"
+						 * @brief Конструктор структуры буферов соединения
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Buffer"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1444,10 +1444,10 @@ namespace awh {
 						string buffer;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Header_Block"
+						 * @brief Конструктор структуры собираемого блока заголовков (HEADERS + CONTINUATION)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Header_Block"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1487,10 +1487,10 @@ namespace awh {
 						bool prefaceReceived;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Flags"
+						 * @brief Конструктор структуры флагов состояния соединения
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Flags"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1520,10 +1520,10 @@ namespace awh {
 						bool local;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Reset"
+						 * @brief Конструктор структуры записи о потоке, оборванном сбросом
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Reset"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1557,10 +1557,10 @@ namespace awh {
 							uint32_t id;
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Slot"
+							 * @brief Конструктор структуры параметров передачи данных
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Slot"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -1584,10 +1584,10 @@ namespace awh {
 							uint32_t id;
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Pending"
+							 * @brief Конструктор структуры отложенного приоритета ещё не открытого потока
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Pending"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -1787,10 +1787,10 @@ namespace awh {
 						Transfer(Transfer && other) noexcept = default;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Transfer"
+						 * @brief Конструктор структуры параметров передачи данных
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Transfer"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1979,11 +1979,11 @@ namespace awh {
 						provider_callback_t provider;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Callbacks"
+						 * @brief Конструктор структуры функций обратного вызова
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Callbacks"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -4238,12 +4238,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Parser_HTTP2"
+					 * @brief Конструктор класса парсера протокола HTTP/2 (RFC 9113)
 					 *
 					 * @param direct направление трафика (REQUEST - мы сервер, RESPONSE - мы клиент)
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Parser_HTTP2"
+					 * @brief Constructor of the class
 					 *
 					 * @param direct direction of the traffic (REQUEST - we are a server, RESPONSE - we are a client)
 					 *
@@ -4253,10 +4253,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Parser_HTTP2"
+					 * @brief Деструктор класса парсера протокола HTTP/2 (RFC 9113)
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Parser_HTTP2"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

@@ -446,11 +446,11 @@ namespace awh {
 						uint64_t stamp;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Mode_Digest"
+						 * @brief Конструктор структуры режима работы схемы авторизации
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Mode_Digest"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -506,11 +506,11 @@ namespace awh {
 						unordered_map <string, pair <string, list <string>::iterator>> lncs;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Digest"
+						 * @brief Конструктор структуры параметров Digest-авторизации
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Digest"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -541,11 +541,11 @@ namespace awh {
 						uint64_t expires;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Sign_Date"
+						 * @brief Конструктор структуры даты подписи HMAC (RFC 9421)
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Sign_Date"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -599,11 +599,11 @@ namespace awh {
 						unordered_map <string, list <string>::iterator> usedNonces;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Sign"
+						 * @brief Конструктор структуры параметров авторизации подписью HMAC (RFC 9421)
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Sign"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -697,11 +697,11 @@ namespace awh {
 						function <bool (const string &, const string &)> checkUser;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Callback"
+						 * @brief Конструктор структуры обратных вызовов для проверки учётных данных (сервер)
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Callback"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -740,11 +740,11 @@ namespace awh {
 						uint64_t signStrictMaxAge;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Mode_Params"
+						 * @brief Конструктор структуры режима работы параметров авторизации
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Mode_Params"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -790,11 +790,11 @@ namespace awh {
 						callback_t callback;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Params"
+						 * @brief Конструктор структуры общих параметров авторизации
 						 *
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Params"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1005,7 +1005,7 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Scheme"
+							 * @brief Конструктор класса Абстрактный интерфейс схемы авторизации (внутренняя стратегия)
 							 *
 							 * @param owner  сторона работы (клиент/сервер)
 							 * @param params общие параметры авторизации
@@ -1013,7 +1013,7 @@ namespace awh {
 							 *
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Scheme"
+							 * @brief Constructor of the class
 							 *
 							 * @param owner  side of the work (client/server)
 							 * @param params common parameters of the authorization
@@ -1024,11 +1024,11 @@ namespace awh {
 							explicit Scheme(const owner_t owner, params_t & params, const crypto_t * crypto) noexcept;
 							/**
 							 * \~russian
-							 * @brief Деструктор класса "Scheme"
+							 * @brief Деструктор класса Абстрактный интерфейс схемы авторизации (внутренняя стратегия)
 							 *
 							 *
 							 * \~english
-							 * @brief Destructor of the class "Scheme"
+							 * @brief Destructor of the class
 							 *
 							 * \~
 							 */
@@ -1844,12 +1844,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Authorization"
+					 * @brief Конструктор класса Единый класс HTTP-авторизации (клиент/сервер)
 					 *
 					 * @param owner сторона работы (клиент/сервер)
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Authorization"
+					 * @brief Constructor of the class
 					 *
 					 * @param owner side of the work (a client/a server)
 					 *
@@ -1858,10 +1858,10 @@ namespace awh {
 					explicit Authorization(const owner_t owner) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Authorization"
+					 * @brief Деструктор класса Единый класс HTTP-авторизации (клиент/сервер)
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Authorization"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

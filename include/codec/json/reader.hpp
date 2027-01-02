@@ -218,10 +218,10 @@ namespace awh {
 						string_view text;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Value"
+						 * @brief Конструктор структуры значения, выданное событием разбора
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Value"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -368,10 +368,10 @@ namespace awh {
 						encoding_t encoding;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры настройки разбора текста
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -466,10 +466,10 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Item"
+						 * @brief Конструктор структуры события разбора, собранное для выдачи
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Item"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1396,22 +1396,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор по умолчанию класса Потоковое чтение текста JSON
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор класса Потоковое чтение текста JSON с заданными параметрами
 					 *
 					 * @param settings настройки разбора текста
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a text
 					 *
@@ -1420,10 +1420,10 @@ namespace awh {
 					explicit Reader(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Reader"
+					 * @brief Деструктор класса Потоковое чтение текста JSON
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Reader"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

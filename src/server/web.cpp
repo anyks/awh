@@ -43,7 +43,7 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Конструктор структуры "Listener"
+ * @brief Конструктор структуры вида транспорта дополнительного слушателя
  *
  */
 awh::server::Web::Listener::Listener() noexcept :
@@ -1547,7 +1547,7 @@ void awh::server::Web::close(const event::id_t cid, [[maybe_unused]] const uint6
 	this->close(cid, code, reason);
 }
 /**
- * @brief Конструктор класса "Web"
+ * @brief Конструктор класса сервера для работы с WEB (HTTP)
  *
  */
 awh::server::Web::Web() noexcept :
@@ -1609,7 +1609,7 @@ awh::server::Web::Web(const tls::coder::id_t cts) noexcept :
 	#endif
 }
 /**
- * @brief Деструктор класса "Web"
+ * @brief Деструктор класса сервера для работы с WEB (HTTP)
  *
  */
 awh::server::Web::~Web() noexcept = default;

@@ -260,20 +260,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "ELFCapture"
+				 * @brief Конструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Constructor of the class "ELFCapture"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit ELFCapture() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "ELFCapture"
+				 * @brief Деструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Destructor of the class "ELFCapture"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

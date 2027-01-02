@@ -236,20 +236,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Profile"
+				 * @brief Конструктор класса Профиль отпечатка приветствия клиента
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Profile"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Profile() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Profile"
+				 * @brief Деструктор класса Профиль отпечатка приветствия клиента
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Profile"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */
@@ -298,10 +298,10 @@ namespace awh {
 			string peetprint;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Imprint"
+			 * @brief Конструктор структуры Отпечатки приветствия клиента
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Imprint"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */
@@ -494,20 +494,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Store"
+				 * @brief Конструктор класса склада отпечатков приветствия клиента
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Store"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit Store() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "Store"
+				 * @brief Деструктор класса склада отпечатков приветствия клиента
 				 *
 				 * \~english
-				 * @brief Destructor of the class "Store"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

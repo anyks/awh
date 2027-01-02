@@ -159,7 +159,7 @@ struct awh::server::Awh::Socket {
 	// Очередь недосланных октетов сессии
 	vector <uint8_t> outgoing;
 	/**
-	 * @brief Конструктор структуры "Socket"
+	 * @brief Конструктор структуры состояния одного сокета AF_XDP
 	 *
 	 * @param cid          идентификатор события соединения
 	 * @param sid          идентификатор потока
@@ -180,7 +180,7 @@ struct awh::server::Awh::Socket {
 };
 
 /**
- * @brief Конструктор структуры "Permessage"
+ * @brief Конструктор структуры активации компрессии/декомпрессии Websocket
  *
  */
 awh::server::Awh::Permessage::Permessage() noexcept : encode(false), decode(false) {}
@@ -933,7 +933,7 @@ bool awh::server::Awh::sendMessage(const event::id_t cid, const uint64_t sid, co
 	return this->frame(* session, (text ? proto::websocket_t::opcode_t::TEXT : proto::websocket_t::opcode_t::BINARY), payload, true);
 }
 /**
- * @brief Конструктор класса "Awh"
+ * @brief Конструктор класса единого сервера AWH
  *
  */
 awh::server::Awh::Awh() noexcept :
@@ -949,7 +949,7 @@ awh::server::Awh::Awh(const tls::coder::id_t cts) noexcept :
  web_t(cts), _direct(false), _maxMessage(0), _mode(mode_t::BOTH),
  _version(proto::http::version_t::HTTP1_1) {}
 /**
- * @brief Деструктор класса "Awh"
+ * @brief Деструктор класса единого сервера AWH
  *
  */
 awh::server::Awh::~Awh() noexcept = default;

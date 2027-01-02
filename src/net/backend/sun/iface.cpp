@@ -1414,7 +1414,7 @@ namespace iface {
 	 */
 	struct muted_state_t : public lock_state_t <MutexType> {
 		/**
-		 * @brief Конструктор структуры "muted_state_t"
+		 * @brief Конструктор структуры состояния блокировок, погашенное при заведении
 		 *
 		 */
 		muted_state_t() noexcept {

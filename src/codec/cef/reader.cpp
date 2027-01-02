@@ -1464,7 +1464,7 @@ uint32_t awh::codec::cef::Reader::severity() const noexcept {
 	return this->_severity;
 }
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор по умолчанию класса поточного чтения бинарной записи
  *
  */
 awh::codec::cef::Reader::Reader() noexcept :
@@ -1472,7 +1472,7 @@ awh::codec::cef::Reader::Reader() noexcept :
  _severity(0), _state(state_t::HUNGRY), _event(event_t::NONE),
  _error(error_t::NONE), _stage(stage_t::RECORD), _field(field_t::VERSION) {}
 /**
- * @brief Конструктор класса "Reader"
+ * @brief Конструктор класса поточного чтения бинарной записи с заданными параметрами
  *
  * @param settings настройки разбора текста
  *
@@ -1483,7 +1483,7 @@ awh::codec::cef::Reader::Reader(const settings_t & settings) noexcept : Reader()
 }
 
 /**
- * @brief Конструктор структуры "Settings"
+ * @brief Конструктор структуры согласованных параметров SETTINGS (RFC 9113 §6.5.2)
  *
  */
 awh::codec::cef::Reader::Settings::Settings() noexcept :

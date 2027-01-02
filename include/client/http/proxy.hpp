@@ -1027,22 +1027,22 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "HttpProxy"
+				 * @brief Конструктор по умолчанию класса клиента HTTP-прокси
 				 *
 				 * \~english
-				 * @brief Constructor of the class "HttpProxy"
+				 * @brief Constructor by default
 				 *
 				 * \~
 				 */
 				explicit HttpProxy() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "HttpProxy"
+				 * @brief Конструктор класса клиента HTTP-прокси с заданными параметрами
 				 *
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor of the class "HttpProxy"
+				 * @brief Constructor with the specified parameters
 				 *
 				 * @param dns DNS resolver object
 				 *
@@ -1051,12 +1051,12 @@ namespace awh {
 				explicit HttpProxy(unit::dns_t * dns) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "HttpProxy"
+				 * @brief Конструктор класса клиента HTTP-прокси с заданными параметрами
 				 *
 				 * @param ctl идентификатор транспортного контекста безопасности TLS к прокси-серверу
 				 *
 				 * \~english
-				 * @brief Constructor of the class "HttpProxy"
+				 * @brief Constructor with the specified parameters
 				 *
 				 * @param ctl TLS transport security context identifier to the proxy server
 				 *
@@ -1065,13 +1065,13 @@ namespace awh {
 				explicit HttpProxy(const tls::coder::id_t ctl) noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "HttpProxy"
+				 * @brief Конструктор класса клиента HTTP-прокси с заданными параметрами
 				 *
 				 * @param ctl идентификатор транспортного контекста безопасности TLS к прокси-серверу
 				 * @param dns объект DNS-резолвера
 				 *
 				 * \~english
-				 * @brief Constructor of the class "HttpProxy"
+				 * @brief Constructor with the specified parameters
 				 *
 				 * @param ctl TLS transport security context identifier to the proxy server
 				 * @param dns DNS resolver object
@@ -1082,10 +1082,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "HttpProxy"
+				 * @brief Деструктор класса клиента HTTP-прокси
 				 *
 				 * \~english
-				 * @brief Destructor of the class "HttpProxy"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

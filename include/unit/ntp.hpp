@@ -181,20 +181,20 @@ namespace awh {
 					public:
 						/**
 						 * \~russian
-						 * @brief Конструктор класса "Servers"
+						 * @brief Конструктор класса для управления списком NTP-серверов
 						 *
 						 * \~english
-						 * @brief Constructor of the class "Servers"
+						 * @brief Constructor of the class
 						 *
 						 * \~
 						 */
 						explicit Servers() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор класса "Servers"
+						 * @brief Деструктор класса для управления списком NTP-серверов
 						 *
 						 * \~english
-						 * @brief Destructor of the class "Servers"
+						 * @brief Destructor of the class
 						 *
 						 * \~
 						 */
@@ -228,20 +228,20 @@ namespace awh {
 					unique_ptr <net::addr_t> source;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Client"
+					 * @brief Конструктор структуры для управления состоянием NTP-клиента
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Client"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
 					explicit Client() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор структуры "Client"
+					 * @brief Деструктор структуры для управления состоянием NTP-клиента
 					 *
 					 * \~english
-					 * @brief Destructor of the structure "Client"
+					 * @brief Destructor of the structure
 					 *
 					 * \~
 					 */
@@ -285,20 +285,20 @@ namespace awh {
 					version_t version;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Transfer"
+					 * @brief Конструктор структуры для управления передачей данных при выполнении запросов NTP-клиента
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Transfer"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */
 					explicit Transfer() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор структуры "Transfer"
+					 * @brief Деструктор структуры для управления передачей данных при выполнении запросов NTP-клиента
 					 *
 					 * \~english
-					 * @brief Destructor of the structure "Transfer"
+					 * @brief Destructor of the structure
 					 *
 					 * \~
 					 */
@@ -825,20 +825,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "NTP"
+				 * @brief Конструктор класса NTP-клиента
 				 *
 				 * \~english
-				 * @brief Constructor of the class "NTP"
+				 * @brief Constructor of the class
 				 *
 				 * \~
 				 */
 				explicit NTP() noexcept;
 				/**
 				 * \~russian
-				 * @brief Деструктор класса "NTP"
+				 * @brief Деструктор класса NTP-клиента
 				 *
 				 * \~english
-				 * @brief Destructor of the class "NTP"
+				 * @brief Destructor of the class
 				 *
 				 * \~
 				 */

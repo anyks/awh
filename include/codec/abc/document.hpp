@@ -491,10 +491,10 @@ namespace awh {
 						}
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Node"
+						 * @brief Конструктор структуры Узел дерева документа
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Node"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1021,24 +1021,24 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Value"
+							 * @brief Конструктор по умолчанию класса ссылки на значение документа
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Value"
+							 * @brief Constructor by default
 							 *
 							 * \~
 							 */
 							explicit Value() noexcept;
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Value"
+							 * @brief Конструктор класса ссылки на значение документа с заданными параметрами
 							 *
 							 * @param doc   документ, которому значение принадлежит
 							 * @param index номер узла значения в дереве документа
 							 * @param bound номер узла за последним узлом вместимого, какому значение принадлежит
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Value"
+							 * @brief Constructor with the specified parameters
 							 *
 							 * @param doc   document the value belongs to
 							 * @param index number of the node of the value in the tree of the document
@@ -1700,22 +1700,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор по умолчанию класса дерева документа
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор класса дерева документа с заданными параметрами
 					 *
 					 * @param settings настройки разбора документа
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a document
 					 *
@@ -1724,10 +1724,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Document"
+					 * @brief Деструктор класса дерева документа
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Document"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

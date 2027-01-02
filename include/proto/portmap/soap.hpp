@@ -199,23 +199,23 @@ namespace awh {
 					string value;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Argument"
+					 * @brief Конструктор по умолчанию структуры довода вызова либо значения ответа
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Argument"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Argument() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Argument"
+					 * @brief Конструктор структуры довода вызова либо значения ответа с заданными параметрами
 					 *
 					 * @param name  название довода
 					 * @param value значение довода
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Argument"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param name  name of the argument
 					 * @param value value of the argument
@@ -260,10 +260,10 @@ namespace awh {
 					vector <argument_t> arguments;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Response"
+					 * @brief Конструктор структуры разобранного ответа службы
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Response"
+					 * @brief Constructor of the structure
 					 *
 					 * \~
 					 */

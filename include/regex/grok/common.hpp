@@ -195,10 +195,10 @@ namespace awh {
 			string name;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Field"
+			 * @brief Конструктор структуры описания поля шаблона Grok
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Field"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */
@@ -228,10 +228,10 @@ namespace awh {
 			string value;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Value"
+			 * @brief Конструктор структуры извлечённого значения поля шаблона Grok
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Value"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */
@@ -263,10 +263,10 @@ namespace awh {
 			vector <field_t> fields;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Expression"
+			 * @brief Конструктор структуры собранного шаблона Grok
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Expression"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */

@@ -260,10 +260,10 @@ namespace awh {
 			size_t limit;
 			/**
 			 * \~russian
-			 * @brief Конструктор структуры "Params"
+			 * @brief Конструктор структуры Функция проверки размера буфера данных на пригодность движку компрессии
 			 *
 			 * \~english
-			 * @brief Constructor of the structure "Params"
+			 * @brief Constructor of the structure
 			 *
 			 * \~
 			 */

@@ -181,13 +181,13 @@ bool awh::alloc::Source::protect(void * addr, const size_t size, const bool open
 }
 
 /**
- * @brief Деструктор класса "Source"
+ * @brief Деструктор класса Пространство имён распределителя памяти
  *
  */
 awh::alloc::Source::~Source() noexcept {}
 
 /**
- * @brief Конструктор класса "SystemSource"
+ * @brief Конструктор класса системного источника страниц
  *
  */
 awh::alloc::SystemSource::SystemSource() noexcept :

@@ -203,7 +203,7 @@ namespace awh {
 					// Объект дескриптора вложенного каталога
 					dir::_WDIR * handle;
 					/**
-					 * @brief Конструктор структуры "Place"
+					 * @brief Конструктор структуры для автоматического управления каталогом Windows (RAII)
 					 *
 					 * @param handle  объект дескриптора вложенного каталога
 					 * @param address адрес вложенного каталога
@@ -400,19 +400,19 @@ namespace awh {
 				operator dir::_WDIR * () const noexcept;
 			public:
 				/**
-				 * @brief Конструктор класса "HandleDir"
+				 * @brief Конструктор класса Инкапсулируем статические типы данных в основное пространство имён
 				 *
 				 */
 				explicit HandleDir() noexcept;
 				/**
-				 * @brief Конструктор класса "HandleDir"
+				 * @brief Конструктор класса Инкапсулируем статические типы данных в основное пространство имён
 				 *
 				 * @param handle объект дескриптора
 				 *
 				 */
 				explicit HandleDir(dir::_WDIR * handle) noexcept;
 				/**
-				 * @brief Деструктор класса "HandleDir"
+				 * @brief Деструктор класса Инкапсулируем статические типы данных в основное пространство имён
 				 *
 				 */
 				~HandleDir() noexcept;
@@ -663,7 +663,7 @@ namespace awh {
 			return _handle;
 		}
 		/**
-		 * @brief Конструктор класса "HandleDir"
+		 * @brief Конструктор класса Инкапсулируем статические типы данных в основное пространство имён
 		 *
 		 */
 		HandleDir::HandleDir() noexcept :
@@ -672,7 +672,7 @@ namespace awh {
 		 _pending{""}, _address{""},
 		 _handle(nullptr) {}
 		/**
-		 * @brief Конструктор класса "HandleDir"
+		 * @brief Конструктор класса Инкапсулируем статические типы данных в основное пространство имён
 		 *
 		 * @param handle объект дескриптора
 		 *
@@ -683,7 +683,7 @@ namespace awh {
 		 _pending{""}, _address{""},
 		 _handle(handle) {}
 		/**
-		 * @brief Деструктор класса "HandleDir"
+		 * @brief Деструктор класса Инкапсулируем статические типы данных в основное пространство имён
 		 *
 		 */
 		HandleDir::~HandleDir() noexcept {
@@ -725,19 +725,19 @@ namespace awh {
 				operator HANDLE() const noexcept;
 			public:
 				/**
-				 * @brief Конструктор класса "HandleFile"
+				 * @brief Конструктор класса для автоматического управления файлом Windows (RAII)
 				 *
 				 */
 				explicit HandleFile() noexcept;
 				/**
-				 * @brief Конструктор класса "HandleFile"
+				 * @brief Конструктор класса для автоматического управления файлом Windows (RAII)
 				 *
 				 * @param handle объект дескриптора
 				 *
 				 */
 				explicit HandleFile(HANDLE handle) noexcept;
 				/**
-				 * @brief Деструктор класса "HandleFile"
+				 * @brief Деструктор класса для автоматического управления файлом Windows (RAII)
 				 *
 				 */
 				~HandleFile() noexcept;
@@ -778,19 +778,19 @@ namespace awh {
 			return _handle;
 		}
 		/**
-		 * @brief Конструктор класса "HandleFile"
+		 * @brief Конструктор класса для автоматического управления файлом Windows (RAII)
 		 *
 		 */
 		HandleFile::HandleFile() noexcept : _handle(INVALID_HANDLE_VALUE) {}
 		/**
-		 * @brief Конструктор класса "HandleFile"
+		 * @brief Конструктор класса для автоматического управления файлом Windows (RAII)
 		 *
 		 * @param handle объект дескриптора
 		 *
 		 */
 		HandleFile::HandleFile(HANDLE handle) noexcept : _handle(handle) {}
 		/**
-		 * @brief Деструктор класса "HandleFile"
+		 * @brief Деструктор: закрываем дескриптор
 		 *
 		 */
 		HandleFile::~HandleFile() noexcept {
@@ -819,7 +819,7 @@ namespace awh {
 					// Объект дескриптора вложенного каталога
 					dir::DIR * handle;
 					/**
-					 * @brief Конструктор структуры "Place"
+					 * @brief Конструктор структуры для автоматического управления каталогом Windows (RAII)
 					 *
 					 * @param handle  объект дескриптора вложенного каталога
 					 * @param address адрес вложенного каталога
@@ -1016,19 +1016,19 @@ namespace awh {
 				operator dir::DIR * () const noexcept;
 			public:
 				/**
-				 * @brief Конструктор класса "HandleDir"
+				 * @brief Конструктор класса Инкапсулируем статические типы данных в основное пространство имён
 				 *
 				 */
 				explicit HandleDir() noexcept;
 				/**
-				 * @brief Конструктор класса "HandleDir"
+				 * @brief Конструктор класса Инкапсулируем статические типы данных в основное пространство имён
 				 *
 				 * @param dir объект каталога
 				 *
 				 */
 				explicit HandleDir(dir::DIR * dir) noexcept;
 				/**
-				 * @brief Деструктор класса "HandleDir"
+				 * @brief Деструктор класса Инкапсулируем статические типы данных в основное пространство имён
 				 *
 				 */
 				~HandleDir() noexcept;
@@ -1279,7 +1279,7 @@ namespace awh {
 			return _handle;
 		}
 		/**
-		 * @brief Конструктор класса "HandleDir"
+		 * @brief Конструктор класса Инкапсулируем статические типы данных в основное пространство имён
 		 *
 		 */
 		HandleDir::HandleDir() noexcept :
@@ -1288,7 +1288,7 @@ namespace awh {
 		 _pending{""}, _address{""},
 		 _handle(nullptr) {}
 		/**
-		 * @brief Конструктор класса "HandleDir"
+		 * @brief Конструктор класса Инкапсулируем статические типы данных в основное пространство имён
 		 *
 		 * @param handle объект дескриптора
 		 *
@@ -1299,7 +1299,7 @@ namespace awh {
 		 _pending{""}, _address{""},
 		 _handle(handle) {}
 		/**
-		 * @brief Деструктор класса "HandleDir"
+		 * @brief Деструктор класса Инкапсулируем статические типы данных в основное пространство имён
 		 *
 		 */
 		HandleDir::~HandleDir() noexcept {
@@ -1341,19 +1341,19 @@ namespace awh {
 				operator int32_t () const noexcept;
 			public:
 				/**
-				 * @brief Конструктор класса "HandleFile"
+				 * @brief Конструктор класса для автоматического управления файлом Windows (RAII)
 				 *
 				 */
 				explicit HandleFile() noexcept;
 				/**
-				 * @brief Конструктор класса "HandleFile"
+				 * @brief Конструктор класса для автоматического управления файлом Windows (RAII)
 				 *
 				 * @param fd файловый дескриптор
 				 *
 				 */
 				explicit HandleFile(const int32_t fd) noexcept;
 				/**
-				 * @brief Деструктор класса "HandleFile"
+				 * @brief Деструктор класса для автоматического управления файлом Windows (RAII)
 				 *
 				 */
 				~HandleFile() noexcept;
@@ -1391,19 +1391,19 @@ namespace awh {
 			return _fd;
 		}
 		/**
-		 * @brief Конструктор класса "HandleFile"
+		 * @brief Конструктор класса для автоматического управления файлом Windows (RAII)
 		 *
 		 */
 		HandleFile::HandleFile() noexcept : _fd(-1) {}
 		/**
-		 * @brief Конструктор класса "HandleFile"
+		 * @brief Конструктор класса для автоматического управления файлом Windows (RAII)
 		 *
 		 * @param fd файловый дескриптор
 		 *
 		 */
 		HandleFile::HandleFile(const int32_t fd) noexcept : _fd(fd) {}
 		/**
-		 * @brief Деструктор класса "HandleFile"
+		 * @brief Деструктор: закрываем файловый дескриптор
 		 *
 		 */
 		HandleFile::~HandleFile() noexcept {
@@ -1680,19 +1680,19 @@ namespace {
 				}
 			public:
 				/**
-				 * @brief Конструктор класса "ComGuard"
+				 * @brief Конструктор класса Шаблон класса для автоматического управления COM-интерфейсами (RAII)
 				 *
 				 */
 				ComGuard() noexcept : _ptr(nullptr) {}
 				/**
-				 * @brief Конструктор класса "ComGuard"
+				 * @brief Конструктор класса Шаблон класса для автоматического управления COM-интерфейсами (RAII)
 				 *
 				 * @param ptr указатель на COM-интерфейс
 				 *
 				 */
 				ComGuard(T * ptr) noexcept : _ptr(ptr) {}
 				/**
-				 * @brief Деструктор класса "ComGuard"
+				 * @brief Деструктор класса Шаблон класса для автоматического управления COM-интерфейсами (RAII)
 				 *
 				 */
 				~ComGuard() noexcept {
@@ -1756,7 +1756,7 @@ namespace {
 				ComScope & operator = (const ComScope &) = delete;
 			public:
 				/**
-				 * @brief Конструктор класса "ComScope"
+				 * @brief Конструктор класса инициализации библиотеки COM в пределах области видимости (RAII)
 				 *
 				 */
 				ComScope() noexcept : _init(::CoInitialize(nullptr)) {}
@@ -1766,7 +1766,7 @@ namespace {
 				 */
 				ComScope(const ComScope &) = delete;
 				/**
-				 * @brief Деструктор класса "ComScope"
+				 * @brief Деструктор класса инициализации библиотеки COM в пределах области видимости (RAII)
 				 *
 				 */
 				~ComScope() noexcept {
@@ -1970,10 +1970,10 @@ namespace {
 
 /**
  * \~russian
- * @brief Конструктор структуры "Owner"
+ * @brief Конструктор структуры владельца файла или каталога
  *
  * \~english
- * @brief Constructor of the structure "Owner"
+ * @brief Constructor of the structure of the owner of a file or directory
  *
  * \~
  */
@@ -1984,10 +1984,10 @@ awh::fs::Owner::Owner() noexcept :
 
 /**
  * \~russian
- * @brief Конструктор структуры "Inode"
+ * @brief Конструктор структуры сведений о записи файловой системы: устройство, номер и число имён
  *
  * \~english
- * @brief Constructor of the structure "Inode"
+ * @brief Constructor of the structure of filesystem entry data: device, number and link count
  *
  * \~
  */

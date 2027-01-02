@@ -110,7 +110,7 @@ namespace signals {
 			// Адрес обращения, вызвавшего сбой
 			void * addr;
 			/**
-			 * @brief Конструктор структуры "Payload"
+			 * @brief Конструктор структуры буфера полезной нагрузки
 			 *
 			 */
 			explicit Payload() noexcept :
@@ -627,7 +627,7 @@ namespace signals {
  */
 #if defined(_WIN32) || defined(_WIN64)
 	/**
-	 * @brief Конструктор структуры "Events"
+	 * @brief Конструктор по умолчанию структуры событий сигналов
 	 *
 	 */
 	awh::Signals::Events::Events() noexcept :
@@ -1448,7 +1448,7 @@ void awh::Signals::on(function <void (const int32_t)> callback) noexcept {
 	this->_callback = ::move(callback);
 }
 /**
- * @brief Конструктор класса "Signals"
+ * @brief Конструктор класса работы с сигналами
  *
  */
 awh::Signals::Signals() noexcept :
@@ -1478,7 +1478,7 @@ awh::Signals::Signals() noexcept :
 	#endif
 }
 /**
- * @brief Деструктор класса "Signals"
+ * @brief Деструктор класса работы с сигналами
  *
  */
 awh::Signals::~Signals() noexcept {

@@ -3904,7 +3904,7 @@ void awh::unit::QuicServer::close(const event::id_t oid, const uint64_t code, st
 	this->flush(oid, i->second);
 }
 /**
- * @brief Конструктор класса "QuicServer"
+ * @brief Конструктор класса модуля сервера транспортного протокола QUIC
  *
  */
 awh::unit::QuicServer::QuicServer() noexcept :
@@ -3918,7 +3918,7 @@ awh::unit::QuicServer::QuicServer() noexcept :
 	this->_handoverNext = 0;
 }
 /**
- * @brief Деструктор класса "QuicServer"
+ * @brief Деструктор класса модуля сервера транспортного протокола QUIC
  *
  */
 awh::unit::QuicServer::~QuicServer() noexcept {

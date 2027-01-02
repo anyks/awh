@@ -1045,10 +1045,10 @@ namespace awh {
 		public:
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Screen"
+			 * @brief Конструктор по умолчанию класса Шаблон формата данных передаваемого между потоками
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Screen"
+			 * @brief Constructor by default
 			 *
 			 * \~
 			 */
@@ -1064,12 +1064,12 @@ namespace awh {
 			}
 			/**
 			 * \~russian
-			 * @brief Конструктор класса "Screen"
+			 * @brief Конструктор класса Шаблон формата данных передаваемого между потоками с заданными параметрами
 			 *
 			 * @param health статус здоровья
 			 *
 			 * \~english
-			 * @brief Constructor of the class "Screen"
+			 * @brief Constructor with the specified parameters
 			 *
 			 * @param health health status
 			 *
@@ -1089,10 +1089,10 @@ namespace awh {
 			}
 			/**
 			 * \~russian
-			 * @brief Деструктор класса "Screen"
+			 * @brief Деструктор: останавливает работу (шаблон формата данных передаваемого между потоками)
 			 *
 			 * \~english
-			 * @brief Destructor of the class "Screen"
+			 * @brief Destructor: stops the work
 			 *
 			 * \~
 			 */

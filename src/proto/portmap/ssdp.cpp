@@ -91,7 +91,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Response"
+ * @brief Конструктор структуры ответа от удалённого сервера на запрос ICMP-клиента
  *
  */
 awh::proto::portmap::ssdp::Response::Response() noexcept :

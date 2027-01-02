@@ -917,23 +917,23 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Node"
+					 * @brief Конструктор по умолчанию класса узла дерева разметки
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Node"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Node() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Node"
+					 * @brief Конструктор класса узла дерева разметки с заданными параметрами
 					 *
 					 * @param document дерево разметки, которому принадлежит узел
 					 * @param id       индекс узла в арене дерева разметки
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Node"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param document markup tree to which the node belongs
 					 * @param id       index of the node in the arena of the markup tree
@@ -1006,10 +1006,10 @@ namespace awh {
 						span_t local;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Title"
+						 * @brief Конструктор структуры записи имени в арене дерева разметки
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Title"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1035,10 +1035,10 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Property"
+						 * @brief Конструктор структуры записи атрибута в арене дерева разметки
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Property"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1068,10 +1068,10 @@ namespace awh {
 						span_t prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Scope"
+						 * @brief Конструктор структуры записи связывания префикса в арене дерева разметки
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Scope"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1111,10 +1111,10 @@ namespace awh {
 						uint32_t attributes;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Record"
+						 * @brief Конструктор структуры записи узла в арене дерева разметки
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Record"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1154,12 +1154,12 @@ namespace awh {
 						uint32_t count;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Entry"
+						 * @brief Конструктор структуры записи отображения имён: первый узел с именем и число одноимённых
 						 *
 						 * @param first номер первого узла разметки с этим именем
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Entry"
+						 * @brief Constructor of the structure
 						 *
 						 * @param first the number of the first markup node with this name
 						 *
@@ -2336,22 +2336,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор по умолчанию класса Предварительное объявление владеющего значения
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Document() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Document"
+					 * @brief Конструктор класса Предварительное объявление владеющего значения с заданными параметрами
 					 *
 					 * @param settings настройки разбора документа
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Document"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a document
 					 *
@@ -2360,10 +2360,10 @@ namespace awh {
 					explicit Document(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Document"
+					 * @brief Деструктор класса Предварительное объявление владеющего значения
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Document"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

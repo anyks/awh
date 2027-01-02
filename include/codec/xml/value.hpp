@@ -177,10 +177,10 @@ namespace awh {
 						string prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Property"
+						 * @brief Конструктор структуры свойства владеющего значения
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Property"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -208,10 +208,10 @@ namespace awh {
 						string prefix;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Namespace"
+						 * @brief Конструктор структуры связывания префикса с пространством имён
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Namespace"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -250,12 +250,12 @@ namespace awh {
 						size_t count;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Entry"
+						 * @brief Конструктор структуры записи отображения имён: первый узел с именем и число одноимённых
 						 *
 						 * @param first номер первого вложенного узла с этим именем
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Entry"
+						 * @brief Constructor of the structure
 						 *
 						 * @param first the number of the first nested node with this name
 						 *
@@ -2239,14 +2239,14 @@ namespace awh {
 					Value & operator = (Value && value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Value"
+					 * @brief Конструктор класса владеющего значением XML
 					 *
 					 * @details Вид этот и есть общий у всех кодеков рамки: работа с файловой
 					 *          системой требует обоих объектов, и значение, заведённое без них, сохранять
 					 *          себя в файл не умеет.
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Value"
+					 * @brief Constructor of the class
 					 *
 					 * @details This kind is the common one for all the codecs of the framework: a work with
 					 *          a file system asks both objects, and a value created without them cannot save
@@ -2353,10 +2353,10 @@ namespace awh {
 					Value(Value && value) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Value"
+					 * @brief Деструктор класса владеющего значением XML
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Value"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -2622,20 +2622,20 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Builder"
+					 * @brief Конструктор класса потоковой сборки владеющего значения XML
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Builder"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
 					explicit Builder() noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Builder"
+					 * @brief Деструктор класса потоковой сборки владеющего значения XML
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Builder"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

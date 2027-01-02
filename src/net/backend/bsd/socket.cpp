@@ -128,7 +128,7 @@ namespace {
 	 */
 	struct muted_state_t : public lock_state_t <MutexType> {
 		/**
-		 * @brief Конструктор структуры "muted_state_t"
+		 * @brief Конструктор структуры состояния блокировок, погашенное при заведении
 		 *
 		 */
 		muted_state_t() noexcept {
@@ -171,7 +171,7 @@ namespace {
 		// IPv6-адрес интерфейса
 		array <uint8_t, 16> address6;
 		/**
-		 * @brief Конструктор структуры "IfaceEntry"
+		 * @brief Конструктор структуры Внутренние служебные объекты модуля работы с сокетами
 		 *
 		 */
 		explicit IfaceEntry() noexcept :
@@ -188,7 +188,7 @@ namespace {
 		// Список записей сетевых интерфейсов
 		vector <iface_entry_t> entries;
 		/**
-		 * @brief Конструктор структуры "IfaceCache"
+		 * @brief Конструктор структуры кеша списка сетевых интерфейсов
 		 *
 		 */
 		explicit IfaceCache() noexcept : expire(0) {}

@@ -333,20 +333,20 @@ namespace awh {
 						uint64_t maxBodySize;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Limits"
+						 * @brief Конструктор структуры общего ядра ограничений безопасности
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Limits"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
 						explicit Limits() noexcept;
 						/**
 						 * \~russian
-						 * @brief Деструктор структуры "Limits"
+						 * @brief Деструктор структуры общего ядра ограничений безопасности
 						 *
 						 * \~english
-						 * @brief Destructor of the structure "Limits"
+						 * @brief Destructor of the structure
 						 *
 						 * \~
 						 */
@@ -511,12 +511,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Parser"
+					 * @brief Конструктор класса Базовый класс HTTP-парсера
 					 *
 					 * @param direct направление потока данных
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Parser"
+					 * @brief Constructor of the class
 					 *
 					 * @param direct direction of the stream of the data
 					 *
@@ -525,10 +525,10 @@ namespace awh {
 					explicit Parser(const direct_t direct) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Parser"
+					 * @brief Деструктор класса Базовый класс HTTP-парсера
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Parser"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

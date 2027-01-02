@@ -109,7 +109,7 @@
 					// Режим датапути, в котором сокет заведён
 					mode_t mode = mode_t::GENERIC;
 					/**
-					 * @brief Конструктор структуры "Socket"
+					 * @brief Конструктор структуры состояния одного сокета AF_XDP
 					 *
 					 */
 					explicit Socket() noexcept :

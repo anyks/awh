@@ -403,10 +403,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Limits"
+							 * @brief Конструктор структуры лимитов безопасности парсера
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Limits"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -436,10 +436,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Settings"
+							 * @brief Конструктор структуры параметров SETTINGS (RFC 9114 §7.2.4.1, RFC 9204 §5)
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Settings"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -461,10 +461,10 @@ namespace awh {
 						bool incremental;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Priority"
+						 * @brief Конструктор структуры расширенного приоритета потока (RFC 9218 §4)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Priority"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -962,10 +962,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор класса "Ratelim"
+							 * @brief Конструктор класса token-bucket для ограничения частоты событий
 							 *
 							 * \~english
-							 * @brief Constructor of the class "Ratelim"
+							 * @brief Constructor of the class
 							 *
 							 * \~
 							 */
@@ -1058,10 +1058,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Ring"
+							 * @brief Конструктор структуры кольца идентификаторов push
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Ring"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -1093,10 +1093,10 @@ namespace awh {
 						uint64_t id;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Signal"
+						 * @brief Конструктор структуры записи расширенного приоритета
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Signal"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1130,10 +1130,10 @@ namespace awh {
 						size_t digest;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Promise"
+						 * @brief Конструктор структуры записи об обещанном push
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Promise"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1184,10 +1184,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Framing"
+							 * @brief Конструктор структуры состояния разбора кадров одного потока
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Framing"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -1532,10 +1532,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Stream"
+							 * @brief Конструктор структуры состояния потока запроса
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Stream"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -1571,10 +1571,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Outgoing"
+							 * @brief Конструктор структуры буфера исходящих данных потока
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Outgoing"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -1606,10 +1606,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Unistream"
+							 * @brief Конструктор структуры состояния однонаправленного потока
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Unistream"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -1668,10 +1668,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Callbacks"
+							 * @brief Конструктор структуры набора функций обратного вызова парсера
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Callbacks"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -3911,12 +3911,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Parser_HTTP3"
+					 * @brief Конструктор класса парсера протокола HTTP/3 (RFC 9114)
 					 *
 					 * @param direct направление разбора сообщений
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Parser_HTTP3"
+					 * @brief Constructor of the class
 					 *
 					 * @param direct direction of the parsing of the messages
 					 *
@@ -3925,10 +3925,10 @@ namespace awh {
 					explicit Parser_HTTP3(const direct_t direct) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Parser_HTTP3"
+					 * @brief Деструктор класса парсера протокола HTTP/3 (RFC 9114)
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Parser_HTTP3"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

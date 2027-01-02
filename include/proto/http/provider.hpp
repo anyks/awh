@@ -115,12 +115,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Provider"
+					 * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
 					 *
 					 * @param direct направление трафика (запрос/ответ)
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Provider"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param direct direction of the traffic (a request/an answer)
 					 *
@@ -129,13 +129,13 @@ namespace awh {
 					explicit Provider(const direct_t direct) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Provider"
+					 * @brief Конструктор класса Пространство имён HTTP-протокола с заданными параметрами
 					 *
 					 * @param direct  направление трафика (запрос/ответ)
 					 * @param version версия протокола
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Provider"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param direct  direction of the traffic (a request/an answer)
 					 * @param version version of the protocol
@@ -146,10 +146,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Provider"
+					 * @brief Деструктор класса Пространство имён HTTP-протокола
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Provider"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -300,22 +300,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Request"
+					 * @brief Конструктор по умолчанию класса HTTP-запроса клиента
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Request"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Request() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Request"
+					 * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
 					 *
 					 * @param uri параметры URI-запроса
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Request"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param uri parameters of the URI request
 					 *
@@ -324,12 +324,12 @@ namespace awh {
 					explicit Request(const string & uri) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Request"
+					 * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
 					 *
 					 * @param method метод запроса клиента
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Request"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param method method of the request of the client
 					 *
@@ -338,12 +338,12 @@ namespace awh {
 					explicit Request(const method_t method) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Request"
+					 * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
 					 *
 					 * @param version версия протокола
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Request"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param version version of the protocol
 					 *
@@ -352,13 +352,13 @@ namespace awh {
 					explicit Request(const version_t version) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Request"
+					 * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
 					 *
 					 * @param method метод запроса клиента
 					 * @param uri    параметры URI-запроса
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Request"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param method method of the request of the client
 					 * @param uri    parameters of the URI request
@@ -368,13 +368,13 @@ namespace awh {
 					explicit Request(const method_t method, const string & uri) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Request"
+					 * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
 					 *
 					 * @param version версия протокола
 					 * @param uri     параметры URI-запроса
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Request"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param version version of the protocol
 					 * @param uri     parameters of the URI request
@@ -384,13 +384,13 @@ namespace awh {
 					explicit Request(const version_t version, const string & uri) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Request"
+					 * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
 					 *
 					 * @param version версия протокола
 					 * @param method  метод запроса клиента
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Request"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param version version of the protocol
 					 * @param method  method of the request of the client
@@ -400,14 +400,14 @@ namespace awh {
 					explicit Request(const version_t version, const method_t method) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Request"
+					 * @brief Конструктор класса HTTP-запроса клиента с заданными параметрами
 					 *
 					 * @param version версия протокола
 					 * @param method  метод запроса клиента
 					 * @param uri     параметры URI-запроса
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Request"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param version version of the protocol
 					 * @param method  method of the request of the client
@@ -419,10 +419,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Request"
+					 * @brief Деструктор класса HTTP-запроса клиента
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Request"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */
@@ -557,22 +557,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Response"
+					 * @brief Конструктор по умолчанию класса HTTP-ответа сервера
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Response"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Response() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Response"
+					 * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
 					 *
 					 * @param code код ответа сервера
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Response"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param code code of the answer of the server
 					 *
@@ -581,12 +581,12 @@ namespace awh {
 					explicit Response(const uint16_t code) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Response"
+					 * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
 					 *
 					 * @param message сообщение сервера
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Response"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param message message of the server
 					 *
@@ -595,12 +595,12 @@ namespace awh {
 					explicit Response(const string & message) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Response"
+					 * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
 					 *
 					 * @param version версия протокола
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Response"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param version version of the protocol
 					 *
@@ -609,13 +609,13 @@ namespace awh {
 					explicit Response(const version_t version) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Response"
+					 * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
 					 *
 					 * @param code    код ответа сервера
 					 * @param message сообщение сервера
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Response"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param code    code of the answer of the server
 					 * @param message message of the server
@@ -625,13 +625,13 @@ namespace awh {
 					explicit Response(const uint16_t code, const string & message) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Response"
+					 * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
 					 *
 					 * @param version версия протокола
 					 * @param code    код ответа сервера
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Response"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param version version of the protocol
 					 * @param code    code of the answer of the server
@@ -641,13 +641,13 @@ namespace awh {
 					explicit Response(const version_t version, const uint16_t code) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Response"
+					 * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
 					 *
 					 * @param version версия протокола
 					 * @param message сообщение сервера
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Response"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param version version of the protocol
 					 * @param message message of the server
@@ -657,14 +657,14 @@ namespace awh {
 					explicit Response(const version_t version, const string & message) noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Response"
+					 * @brief Конструктор класса HTTP-ответа сервера с заданными параметрами
 					 *
 					 * @param version версия протокола
 					 * @param code    код ответа сервера
 					 * @param message сообщение сервера
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Response"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param version version of the protocol
 					 * @param code    code of the answer of the server
@@ -676,10 +676,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Response"
+					 * @brief Деструктор класса HTTP-ответа сервера
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Response"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

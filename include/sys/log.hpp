@@ -328,20 +328,20 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Argument"
+				 * @brief Конструктор по умолчанию класса аргумента вызываемого метода, уложенный к записи в журнал
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Argument"
+				 * @brief Constructor by default
 				 *
 				 * \~
 				 */
 				explicit Argument() noexcept;
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Argument"
+				 * @brief Конструктор класса аргумента вызываемого метода, уложенный к записи в журнал с заданными параметрами
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Argument"
+				 * @brief Constructor with the specified parameters
 				 *
 				 * \~
 				 */

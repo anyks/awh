@@ -457,10 +457,10 @@ namespace awh {
 						duplicate_t duplicates;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Settings"
+						 * @brief Конструктор структуры Настройки разбора записи
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Settings"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -549,10 +549,10 @@ namespace awh {
 						string_view data;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Value"
+						 * @brief Конструктор структуры Значение, выданное событием разбора
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Value"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -779,10 +779,10 @@ namespace awh {
 						vector <uint8_t> key;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Frame"
+						 * @brief Конструктор структуры Звено стека вместимых
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Frame"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -888,10 +888,10 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Record"
+						 * @brief Конструктор структуры Собранное событие разбора
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Record"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -932,14 +932,14 @@ namespace awh {
 						uint64_t digest;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Naming"
+						 * @brief Конструктор структуры Отрезок записи имени поля отображения вместе со свёрткой его
 						 *
 						 * @param offset смещение записи имени поля
 						 * @param length длина записи имени поля
 						 * @param digest свёртка записи имени поля
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Naming"
+						 * @brief Constructor of the structure
 						 *
 						 * @param offset offset of the record of the name of a field
 						 * @param length length of the record of the name of a field
@@ -1862,22 +1862,22 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор по умолчанию класса поточного чтения бинарной записи
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
 					explicit Reader() noexcept;
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор класса поточного чтения бинарной записи с заданными параметрами
 					 *
 					 * @param settings настройки разбора текста
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a text
 					 *
@@ -1886,10 +1886,10 @@ namespace awh {
 					explicit Reader(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Reader"
+					 * @brief Деструктор класса поточного чтения бинарной записи
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Reader"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

@@ -204,7 +204,7 @@ namespace {
 };
 
 /**
- * @brief Конструктор структуры "Context"
+ * @brief Конструктор структуры контекста разбора и сборки
  *
  */
 awh::proto::http::proxy::Client::Context::Context() noexcept :
@@ -212,14 +212,14 @@ awh::proto::http::proxy::Client::Context::Context() noexcept :
  code(0), retries(0), host(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Callbacks"
+ * @brief Конструктор структуры функция обратного вызова
  *
  */
 awh::proto::http::proxy::Client::Callbacks::Callbacks() noexcept :
  trailer(nullptr), response(nullptr), completed(nullptr), data(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Forward_Request"
+ * @brief Конструктор структуры пересылаемого запроса в очереди конвейера
  *
  */
 awh::proto::http::proxy::Client::Forward_Request::Forward_Request() noexcept :
@@ -1337,7 +1337,7 @@ void awh::proto::http::proxy::Client::on(parser_http_t::data_callback_t callback
 	this->_callbacks.data = ::move(callback);
 }
 /**
- * @brief Конструктор класса "Client"
+ * @brief Конструктор структуры для управления состоянием ICMP-клиента
  *
  */
 awh::proto::http::proxy::Client::Client() noexcept :
@@ -1354,7 +1354,7 @@ awh::proto::http::proxy::Client::Client() noexcept :
 }
 
 /**
- * @brief Деструктор класса "Client"
+ * @brief Деструктор структуры для управления состоянием NTP-клиента
  *
  */
 awh::proto::http::proxy::Client::~Client() noexcept = default;

@@ -66,7 +66,7 @@ using namespace std;
 using namespace placeholders;
 
 /**
- * @brief Конструктор структуры "Upstream"
+ * @brief Конструктор структуры Звено цепочки вышестоящих прокси
  *
  */
 awh::server::HttpProxy::Upstream::Upstream() noexcept :
@@ -85,7 +85,7 @@ awh::server::HttpProxy::Upstream::Upstream(const upstream_type_t type, string_vi
  type(type), port(port), host{host}, user{user}, pass{pass} {}
 
 /**
- * @brief Конструктор структуры "Callbacks"
+ * @brief Конструктор структуры функция обратного вызова
  *
  */
 awh::server::HttpProxy::Callbacks::Callbacks() noexcept :
@@ -94,18 +94,18 @@ awh::server::HttpProxy::Callbacks::Callbacks() noexcept :
  journal(nullptr), acl(nullptr) {}
 
 /**
- * @brief Конструктор структуры "Endpoint"
+ * @brief Конструктор структуры точки назначения исходящего соединения
  *
  */
 awh::server::HttpProxy::Endpoint::Endpoint() noexcept : port(0), host{""} {}
 
 /**
- * @brief Конструктор структуры "Field"
+ * @brief Конструктор по умолчанию структуры пары заголовка
  *
  */
 awh::server::HttpProxy::Field::Field() noexcept : name{""}, value{""} {}
 /**
- * @brief Конструктор структуры "Field"
+ * @brief Конструктор структуры Нейтральное поле заголовка или трейлера сообщения с заданными параметрами
  *
  * @param name  имя поля
  * @param value значение поля
@@ -114,19 +114,19 @@ awh::server::HttpProxy::Field::Field() noexcept : name{""}, value{""} {}
 awh::server::HttpProxy::Field::Field(const string & name, const string & value) noexcept : name{name}, value{value} {}
 
 /**
- * @brief Конструктор структуры "TX"
+ * @brief Конструктор структуры контекста обмена текущего запроса
  *
  */
 awh::server::HttpProxy::TX::TX() noexcept : end(false), head(false), body{""} {}
 
 /**
- * @brief Конструктор структуры "RX"
+ * @brief Конструктор структуры контекста обмена текущего запроса
  *
  */
 awh::server::HttpProxy::RX::RX() noexcept : end(false), head(false), tail(false), body{""} {}
 
 /**
- * @brief Конструктор структуры "Request"
+ * @brief Конструктор по умолчанию класса HTTP-запроса клиента
  *
  */
 awh::server::HttpProxy::Request::Request() noexcept :
@@ -135,14 +135,14 @@ awh::server::HttpProxy::Request::Request() noexcept :
  chain(nullptr), upstream(nullptr), resolver(nullptr), module(nullptr) {}
 
 /**
- * @brief Конструктор структуры "State"
+ * @brief Конструктор структуры состояния буфера DATA
  *
  */
 awh::server::HttpProxy::Peer::State::State() noexcept :
  end(false), reset(false), wakeup(false), sending(false) {}
 
 /**
- * @brief Конструктор структуры "Stream"
+ * @brief Конструктор класса состояния одного потока (RFC 9113 §5.1)
  *
  */
 awh::server::HttpProxy::Peer::Stream::Stream() noexcept :
@@ -152,7 +152,7 @@ awh::server::HttpProxy::Peer::Stream::Stream() noexcept :
  capsule{""}, protocol{""}, authority{""}, dataQueue{""}, earlyTunnel{""} {}
 
 /**
- * @brief Конструктор класса "Peer"
+ * @brief Конструктор структуры состояния сессии WebSocket
  *
  */
 awh::server::HttpProxy::Peer::Peer() noexcept :
@@ -169,7 +169,7 @@ awh::server::HttpProxy::Peer::Peer(Peer && other) noexcept = default;
  */
 awh::server::HttpProxy::Peer & awh::server::HttpProxy::Peer::operator = (Peer && other) noexcept = default;
 /**
- * @brief Деструктор класса "Peer"
+ * @brief Деструктор класса для хранения информации о пирах
  *
  */
 awh::server::HttpProxy::Peer::~Peer() noexcept = default;
@@ -4162,7 +4162,7 @@ void awh::server::HttpProxy::callbackACL(function <bool (const event::id_t, cons
 	this->_callbacks.acl = ::move(callback);
 }
 /**
- * @brief Конструктор класса "HttpProxy"
+ * @brief Конструктор по умолчанию класса Пространство имён сервера
  *
  */
 awh::server::HttpProxy::HttpProxy() noexcept :
@@ -4196,7 +4196,7 @@ awh::server::HttpProxy::HttpProxy() noexcept :
 	this->_client.on <bool (const event::id_t, const event::action_t, const uint32_t)> ("timeout", &server::http_proxy_t::timeoutClient, this, _1, _2, _3);
 }
 /**
- * @brief Конструктор класса "HttpProxy"
+ * @brief Конструктор класса Пространство имён сервера с заданными параметрами
  *
  * @param dns объект DNS-резолвера
  *
@@ -4232,7 +4232,7 @@ awh::server::HttpProxy::HttpProxy(unit::dns_t * dns) noexcept :
 	this->_client.on <bool (const event::id_t, const event::action_t, const uint32_t)> ("timeout", &server::http_proxy_t::timeoutClient, this, _1, _2, _3);
 }
 /**
- * @brief Конструктор класса "HttpProxy"
+ * @brief Конструктор класса Пространство имён сервера с заданными параметрами
  *
  * @param cts идентификатор шаблона контекста безопасности
  *
@@ -4268,7 +4268,7 @@ awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts) noexcept :
 	this->_client.on <bool (const event::id_t, const event::action_t, const uint32_t)> ("timeout", &server::http_proxy_t::timeoutClient, this, _1, _2, _3);
 }
 /**
- * @brief Конструктор класса "HttpProxy"
+ * @brief Конструктор класса Пространство имён сервера с заданными параметрами
  *
  * @param cts идентификатор шаблона контекста безопасности
  * @param dns объект DNS-резолвера
@@ -4305,7 +4305,7 @@ awh::server::HttpProxy::HttpProxy(const tls::coder::id_t cts, unit::dns_t * dns)
 	this->_client.on <bool (const event::id_t, const event::action_t, const uint32_t)> ("timeout", &server::http_proxy_t::timeoutClient, this, _1, _2, _3);
 }
 /**
- * @brief Деструктор класса "HttpProxy"
+ * @brief Деструктор класса Пространство имён сервера
  *
  */
 awh::server::HttpProxy::~HttpProxy() noexcept = default;

@@ -779,20 +779,20 @@ const awh::proto::http::h2::hpack::static_entry_t * awh::proto::http::h2::hpack:
 }
 
 /**
- * @brief Конструктор структуры "Field_View"
+ * @brief Конструктор структуры пары декодированного заголовка (невладеющая)
  *
  */
 awh::proto::http::h2::hpack::Field_View::Field_View() noexcept :
  name{""}, value{""}, sensitive(false) {}
 
 /**
- * @brief Конструктор структуры "Field"
+ * @brief Конструктор по умолчанию структуры пары заголовка
  *
  */
 awh::proto::http::h2::hpack::Field::Field() noexcept :
  name{""}, value{""}, sensitive(false) {}
 /**
- * @brief Конструктор структуры "Field"
+ * @brief Конструктор структуры пары заголовка с заданными параметрами
  *
  * @param name  название заголовка
  * @param value значение заголовка
@@ -801,7 +801,7 @@ awh::proto::http::h2::hpack::Field::Field() noexcept :
 awh::proto::http::h2::hpack::Field::Field(string name, string value) noexcept :
  name(::move(name)), value(::move(value)), sensitive(false) {}
 /**
- * @brief Конструктор структуры "Field"
+ * @brief Конструктор структуры пары заголовка с заданными параметрами
  *
  * @param name      название заголовка
  * @param value     значение заголовка
@@ -1424,7 +1424,7 @@ uint64_t awh::proto::http::h2::hpack::DynamicTable::find(const size_t hashName, 
 	return ((result > 0) ? ((this->_inserts - result) + 1) : 0);
 }
 /**
- * @brief Конструктор класса "DynamicTable"
+ * @brief Конструктор класса динамической таблицы HPACK с вытеснением по размеру FIFO (RFC 7541 §2.3.2)
  *
  * @param maxSize  максимальный размер таблицы
  * @param indexing сопровождать индекс записей для поиска по названию
@@ -1434,7 +1434,7 @@ awh::proto::http::h2::hpack::DynamicTable::DynamicTable(const uint32_t maxSize, 
  _live(0), _size(0), _maxSize(maxSize), _inserts(0), _indexing(indexing) {}
 
 /**
- * @brief Конструктор структуры "Slice"
+ * @brief Конструктор структуры среза декодированного заголовка
  *
  */
 awh::proto::http::h2::hpack::Decoder::Slice::Slice() noexcept :
@@ -1838,7 +1838,7 @@ bool awh::proto::http::h2::hpack::Decoder::overflowed() const noexcept {
 	return this->_overflow;
 }
 /**
- * @brief Конструктор класса "Decoder"
+ * @brief Конструктор класса декодера HPACK
  *
  * @param maxTableSize максимальный размер динамической таблицы
  *
@@ -2213,7 +2213,7 @@ bool awh::proto::http::h2::hpack::Encoder::indexable(const string_view name, con
 	return ((position < last) || !this->_historyWrapped);
 }
 /**
- * @brief Конструктор класса "Encoder"
+ * @brief Конструктор класса кодера HPACK
  *
  * @param maxTableSize максимальный размер динамической таблицы
  *

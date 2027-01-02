@@ -344,11 +344,11 @@ namespace awh {
 				uint8_t data[MAX_CID_SIZE];
 				/**
 				 * \~russian
-				 * @brief Конструктор структуры "Cid"
+				 * @brief Конструктор структуры идентификатора соединения (RFC 9000 §5.1)
 				 *
 				 *
 				 * \~english
-				 * @brief Constructor of the structure "Cid"
+				 * @brief Constructor of the structure
 				 *
 				 * \~
 				 */

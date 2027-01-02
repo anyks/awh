@@ -444,10 +444,10 @@ namespace awh {
 						public:
 							/**
 							 * \~russian
-							 * @brief Конструктор структуры "Settings"
+							 * @brief Конструктор структуры настроек разбора текста
 							 *
 							 * \~english
-							 * @brief Constructor of the structure "Settings"
+							 * @brief Constructor of the structure
 							 *
 							 * \~
 							 */
@@ -571,10 +571,10 @@ namespace awh {
 						location_t location;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Item"
+						 * @brief Конструктор структуры Событие разбора, собранное для выдачи
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Item"
+						 * @brief Constructor of the structure
 						 *
 						 * \~
 						 */
@@ -1499,10 +1499,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор по умолчанию класса потокового чтения текста CSV
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor by default
 					 *
 					 * \~
 					 */
@@ -1510,12 +1510,12 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Reader"
+					 * @brief Конструктор класса потокового чтения текста CSV с заданными параметрами
 					 *
 					 * @param settings настройки разбора текста
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Reader"
+					 * @brief Constructor with the specified parameters
 					 *
 					 * @param settings settings of the parsing of a text
 					 *
@@ -1524,10 +1524,10 @@ namespace awh {
 					explicit Reader(const settings_t & settings) noexcept;
 					/**
 					 * \~russian
-					 * @brief Деструктор класса "Reader"
+					 * @brief Деструктор класса потокового чтения текста CSV
 					 *
 					 * \~english
-					 * @brief Destructor of the class "Reader"
+					 * @brief Destructor of the class
 					 *
 					 * \~
 					 */

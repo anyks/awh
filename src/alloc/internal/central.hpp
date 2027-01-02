@@ -235,10 +235,10 @@ namespace awh {
 					size_t regions;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "State"
+					 * @brief Конструктор структуры состояния буфера DATA
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "State"
+					 * @brief Constructor of the structure DATA buffer state
 					 *
 					 * \~
 					 */
@@ -271,10 +271,10 @@ namespace awh {
 					size_t returns;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "List"
+					 * @brief Конструктор структуры центрального списка одного разряда
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "List"
+					 * @brief Constructor of the structure central list of one size class
 					 *
 					 * \~
 					 */
@@ -304,13 +304,13 @@ namespace awh {
 					struct Kept * next;
 					/**
 					 * \~russian
-					 * @brief Конструктор структуры "Kept"
+					 * @brief Конструктор структуры записи придержанной области сверх разрядов
 					 *
 					 * @param pages размер области в страницах кучи
 					 * @param next  следующая придержанная область того же размера
 					 *
 					 * \~english
-					 * @brief Constructor of the structure "Kept"
+					 * @brief Constructor of the structure record of a retained area above size classes
 					 *
 					 * @param pages size of the region in heap pages
 					 * @param next  next held region of the same size
@@ -937,10 +937,10 @@ namespace awh {
 			public:
 				/**
 				 * \~russian
-				 * @brief Конструктор класса "Central"
+				 * @brief Конструктор класса Пространство имён распределителя памяти
 				 *
 				 * \~english
-				 * @brief Constructor of the class "Central"
+				 * @brief Constructor of the class memory allocator namespace
 				 *
 				 * \~
 				 */
