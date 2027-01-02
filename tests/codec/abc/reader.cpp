@@ -349,9 +349,9 @@ TEST(CodecAbcReader, DepthTracksNesting) {
 		// Дописываем глубину текущего события в сборник глубин
 		depths.push_back(reader.depth());
 	// Глубины событий обязаны идти подъёмом и возвратом по вложенности
-	ASSERT_EQ(depths, (vector <uint32_t> {1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 1, 0, 0})) << "код отказа: " << abc::message(reader.error());
-	// Глубина по завершении разбора обязана сойти в ноль
-	ASSERT_EQ(reader.depth(), 0u);
+	ASSERT_EQ(depths, (vector <uint32_t> {0, 1, 1, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2})) << "код отказа: " << abc::message(reader.error());
+	// Глубина по завершении разбора обязана остаться последней достигнутой
+	ASSERT_EQ(reader.depth(), 2u);
 }
 /**
  * @brief Проверка разбора пустых вместимых

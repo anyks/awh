@@ -10240,3 +10240,192 @@ TEST_F(QuicFixture, ConnectionStreamBlockedOnceTest){
 	ASSERT_EQ(client.error(), awh::proto::quic::error_t::NO_ERROR);
 	ASSERT_EQ(server.error(), awh::proto::quic::error_t::NO_ERROR);
 }
+
+/**
+ * @brief Тест пропорционального снижения скорости в периоде восстановления (RFC 6937 §3)
+ *
+ * @details Потеря запускает период восстановления с остатком бюджета PRR в одну
+ *          датаграмму. До поступления новых подтверждений отправить сверх бюджета
+ *          нельзя, а подтверждение пакетов, отправленных до начала восстановления,
+ *          пополняет банк доставленного и снова разрешает отправку
+ *
+ */
+TEST_F(QuicFixture, ConnectionPrrBudgetTest){
+	// Создаём соединение клиента
+	connection_t client(endpoint_t::CLIENT, this->_security->context(endpoint_t::CLIENT));
+	// Создаём соединение сервера
+	connection_t server(endpoint_t::SERVER, this->_security->context(endpoint_t::SERVER));
+	// Подготавливаем соединение клиента
+	::setup(client);
+	// Подготавливаем соединение сервера
+	::setup(server);
+	// Начинаем соединение клиентом
+	ASSERT_EQ(client.connect(), status_t::OK);
+	// Тестовые часы в миллисекундах
+	uint64_t now = 1000;
+	// Устанавливаем соединение полностью
+	ASSERT_TRUE(::establish(client, server, now));
+	// Открываем двунаправленный поток на клиенте
+	const uint64_t sid = client.open(false);
+	// Проверяем что поток открыт
+	ASSERT_NE(sid, connection_t::INVALID_STREAM);
+	// Ставим данные с запасом сверх окна перегрузки для последующих отправок
+	ASSERT_EQ(client.send(sid, std::string(48000, 'r'), false), static_cast <size_t> (48000));
+	// Собранные датаграммы полёта
+	std::vector <std::string> flight;
+	// Буфер исходящей датаграммы
+	std::string datagram = "";
+	/**
+	 * Извлекаем весь полёт датаграмм, не доставляя его серверу: первая датаграмма
+	 * будет потеряна, остальные доставим выборочно
+	 */
+	while((flight.size() < 64) && client.write(datagram, now)){
+		// Сохраняем извлечённую датаграмму
+		flight.push_back(datagram);
+		// Продвигаем тестовые часы
+		now += 5;
+	}
+	// Проверяем что полёт содержит достаточно пакетов для детекта потерь и резерва
+	ASSERT_GE(flight.size(), static_cast <size_t> (6));
+	/**
+	 * Доставляем серверу три пакета после потерянного: разрыв в номерах превышает
+	 * порог детекта, но оставляет неподтверждённые пакеты полёта для пополнения PRR
+	 */
+	for(size_t i = 1; i <= 3; i++){
+		// Продвигаем тестовые часы
+		now += 5;
+		// Передаём датаграмму серверу
+		ASSERT_EQ(server.read(reinterpret_cast <const uint8_t *> (flight[i].data()), flight[i].size(), now), status_t::OK);
+	}
+	/**
+	 * Передаём клиенту подтверждения сервера, запускающие период восстановления
+	 */
+	while(server.write(datagram, now)){
+		// Продвигаем тестовые часы
+		now += 5;
+		// Передаём подтверждение клиенту
+		ASSERT_EQ(client.read(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), now), status_t::OK);
+	}
+	// Продвигаем часы для пополнения кредита пейсинга до полного всплеска
+	now += 1000;
+	// Количество датаграмм первой отправки в периоде восстановления
+	size_t first = 0;
+	/**
+	 * Извлекаем датаграммы восстановления без доставки: бюджет PRR после потери
+	 * ограничен одной датаграммой, поэтому вторая сборка обязана упереться в него
+	 */
+	while((first < 16) && client.write(datagram, now)){
+		// Считаем извлечённую датаграмму
+		first++;
+		// Очищаем буфер датаграммы от предыдущей сборки
+		datagram.clear();
+	}
+	// Проверяем что бюджет PRR пропустил ровно одну датаграмму
+	ASSERT_EQ(first, static_cast <size_t> (1));
+	/**
+	 * Доставляем серверу ещё два пакета исходного полёта: они отправлены до начала
+	 * восстановления, поэтому их подтверждение пополнит банк доставленного PRR
+	 */
+	for(size_t i = 4; i <= 5; i++){
+		// Продвигаем тестовые часы
+		now += 5;
+		// Передаём датаграмму серверу
+		ASSERT_EQ(server.read(reinterpret_cast <const uint8_t *> (flight[i].data()), flight[i].size(), now), status_t::OK);
+	}
+	/**
+	 * Передаём клиенту новые подтверждения сервера
+	 */
+	while(server.write(datagram, now)){
+		// Продвигаем тестовые часы
+		now += 5;
+		// Передаём подтверждение клиенту
+		ASSERT_EQ(client.read(reinterpret_cast <const uint8_t *> (datagram.data()), datagram.size(), now), status_t::OK);
+	}
+	// Количество датаграмм отправки после пополнения банка PRR
+	size_t second = 0;
+	/**
+	 * Извлекаем датаграммы после пополнения банка: подтверждение старых пакетов
+	 * обязано возобновить отправку в пределах банка и одной датаграммы SSRB
+	 */
+	while((second < 16) && client.write(datagram, now)){
+		// Считаем извлечённую датаграмму
+		second++;
+		// Очищаем буфер датаграммы от предыдущей сборки
+		datagram.clear();
+	}
+	// Проверяем что отправка возобновилась
+	ASSERT_GE(second, static_cast <size_t> (1));
+	// Проверяем что отправка не превысила бюджет PRR и банк доставленного
+	ASSERT_LE(second, static_cast <size_t> (3));
+	// Проверяем отсутствие ошибки транспорта на обоих эндпоинтах
+	ASSERT_EQ(client.error(), awh::proto::quic::error_t::NO_ERROR);
+	ASSERT_EQ(server.error(), awh::proto::quic::error_t::NO_ERROR);
+}
+
+/**
+ * @brief Тест пейсинга исходящих датаграмм (RFC 9002 §7.7)
+ *
+ * @details При окне перегрузки больше всплеска пейсинга отправка за один момент
+ *          времени ограничена кредитом пейсинга, а таймер возвращает дедлайн его
+ *          пополнения; после наступления дедлайна отправка возобновляется
+ *
+ */
+TEST_F(QuicFixture, ConnectionPacingTest){
+	// Создаём соединение клиента
+	connection_t client(endpoint_t::CLIENT, this->_security->context(endpoint_t::CLIENT));
+	// Создаём соединение сервера
+	connection_t server(endpoint_t::SERVER, this->_security->context(endpoint_t::SERVER));
+	// Подготавливаем соединение клиента
+	::setup(client);
+	// Подготавливаем соединение сервера
+	::setup(server);
+	// Начинаем соединение клиентом
+	ASSERT_EQ(client.connect(), status_t::OK);
+	// Тестовые часы в миллисекундах
+	uint64_t now = 1000;
+	// Устанавливаем соединение полностью
+	ASSERT_TRUE(::establish(client, server, now));
+	// Открываем двунаправленный поток на клиенте
+	const uint64_t sid = client.open(false);
+	// Проверяем что поток открыт
+	ASSERT_NE(sid, connection_t::INVALID_STREAM);
+	// Ставим данные для роста окна перегрузки в замедленном старте
+	ASSERT_EQ(client.send(sid, std::string(24000, 'p'), false), static_cast <size_t> (24000));
+	// Обмениваемся датаграммами до подтверждения отправленного
+	::pump(client, server, now);
+	// Проверяем что окно перегрузки превысило размер всплеска пейсинга
+	ASSERT_GT(client.cwnd(), 12000u);
+	// Ставим данные, превышающие всплеск пейсинга
+	ASSERT_EQ(client.send(sid, std::string(24000, 'q'), false), static_cast <size_t> (24000));
+	// Момент отправки всплеска с полностью пополненным кредитом
+	const uint64_t stamp = (now + 1000);
+	// Буфер исходящей датаграммы
+	std::string datagram = "";
+	// Количество датаграмм, отправленных за один момент времени
+	size_t burst = 0;
+	/**
+	 * Извлекаем датаграммы за один момент времени: окно перегрузки допускает
+	 * больше, но кредит пейсинга ограничивает всплеск десятью датаграммами
+	 */
+	while((burst < 64) && client.write(datagram, stamp)){
+		// Считаем извлечённую датаграмму
+		burst++;
+		// Очищаем буфер датаграммы от предыдущей сборки
+		datagram.clear();
+	}
+	// Проверяем что всплеск не пуст
+	ASSERT_GE(burst, static_cast <size_t> (1));
+	// Проверяем что всплеск ограничен кредитом пейсинга
+	ASSERT_LE(burst, static_cast <size_t> (10));
+	// Получаем дедлайн ближайшего события таймера
+	const uint64_t deadline = client.timeout();
+	// Проверяем что таймер взведён на пополнение кредита пейсинга
+	ASSERT_GT(deadline, stamp);
+	// Проверяем что дедлайн пейсинга наступает раньше таймаута ожидания PTO
+	ASSERT_LT((deadline - stamp), static_cast <uint64_t> (5000));
+	// Проверяем что по наступлении дедлайна отправка возобновляется
+	ASSERT_TRUE(client.write(datagram, deadline));
+	// Проверяем отсутствие ошибки транспорта на обоих эндпоинтах
+	ASSERT_EQ(client.error(), awh::proto::quic::error_t::NO_ERROR);
+	ASSERT_EQ(server.error(), awh::proto::quic::error_t::NO_ERROR);
+}
