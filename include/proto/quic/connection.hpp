@@ -254,10 +254,10 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Chunked_FIFO"
+					 * @brief Конструктор класса Сегментированный FIFO-буфер собранных данных потока на переиспользуемых блоках
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Chunked_FIFO"
+					 * @brief Constructor of the class
 					 *
 					 * \~
 					 */
@@ -519,10 +519,10 @@ namespace awh {
 						string data;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Chunk"
+						 * @brief Конструктор структуры отправленного блока данных потока приложения (для ретрансмиссии)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Chunk"
+						 * @brief Constructor of the structure sent application stream data block (for retransmission)
 						 *
 						 * \~
 						 */
@@ -790,7 +790,7 @@ namespace awh {
 								 * @brief Конструктор структуры параметров исходящих данных
 								 *
 								 * \~english
-								 * @brief Outgoing data parameter structure builder
+								 * @brief Constructor of the structure of outgoing data parameters
 								 *
 								 * \~
 								 */
@@ -835,7 +835,7 @@ namespace awh {
 								 * @brief Конструктор структуры параметров входящих данных
 								 *
 								 * \~english
-								 * @brief Input data parameter structure builder
+								 * @brief Constructor of the structure of incoming data parameters
 								 *
 								 * \~
 								 */
@@ -950,7 +950,7 @@ namespace awh {
 								 * @brief Конструктор структуры параметров исходящих данных
 								 *
 								 * \~english
-								 * @brief Outgoing data parameter structure builder
+								 * @brief Constructor of the structure of outgoing data parameters
 								 *
 								 * \~
 								 */
@@ -981,7 +981,7 @@ namespace awh {
 								 * @brief Конструктор структуры параметров входящих данных
 								 *
 								 * \~english
-								 * @brief Input data parameter structure builder
+								 * @brief Constructor of the structure of incoming data parameters
 								 *
 								 * \~
 								 */
@@ -1264,10 +1264,10 @@ namespace awh {
 						uint8_t probe[PATH_DATA_SIZE];
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Path"
+						 * @brief Конструктор структуры состояния пути соединения (RFC 9000 §9)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Path"
+						 * @brief Constructor of the structure state of the connection path (RFC 9000 §9)
 						 *
 						 * \~
 						 */
@@ -1315,10 +1315,10 @@ namespace awh {
 						string reason;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Close"
+						 * @brief Конструктор структуры состояния завершения соединения (RFC 9000 §10.2)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Close"
+						 * @brief Constructor of the structure state of connection termination (RFC 9000 §10.2)
 						 *
 						 * \~
 						 */
@@ -1350,15 +1350,69 @@ namespace awh {
 						uint64_t maximum;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Cubic"
+						 * @brief Конструктор структуры состояния контроллера перегрузки CUBIC (RFC 9438)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Cubic"
+						 * @brief Constructor of the structure state of the CUBIC congestion controller (RFC 9438)
 						 *
 						 * \~
 						 */
 						explicit Cubic() noexcept;
 					} cubic_t;
+					/**
+					 * \~russian
+					 * @brief Структура состояния пропорционального снижения скорости (PRR, RFC 6937)
+					 *
+					 * \~english
+					 * @brief State structure of the proportional rate reduction (PRR, RFC 6937)
+					 *
+					 * \~
+					 */
+					typedef struct __AWH_SHARED_EXPORT__ Prr {
+						// Суммарный объём отправленных октетов в периоде восстановления
+						uint64_t sent;
+						// Размер полёта в начале периода восстановления RecoverFS в октетах
+						uint64_t flight;
+						// Суммарный объём подтверждённых октетов в периоде восстановления
+						uint64_t delivered;
+						// Остаток разрешённого к отправке бюджета PRR в октетах
+						uint64_t allowance;
+						/**
+						 * \~russian
+						 * @brief Конструктор структуры состояния пропорционального снижения скорости
+						 *
+						 * \~english
+						 * @brief Constructor of the state structure of the proportional rate reduction
+						 *
+						 * \~
+						 */
+						explicit Prr() noexcept;
+					} prr_t;
+					/**
+					 * \~russian
+					 * @brief Структура состояния пейсинга отправки (RFC 9002 §7.7)
+					 *
+					 * \~english
+					 * @brief State structure of the sending pacing (RFC 9002 §7.7)
+					 *
+					 * \~
+					 */
+					typedef struct __AWH_SHARED_EXPORT__ Pacing {
+						// Доступный кредит отправки в октетах
+						double tokens;
+						// Время последнего пополнения кредита в миллисекундах
+						uint64_t stamp;
+						/**
+						 * \~russian
+						 * @brief Конструктор структуры состояния пейсинга отправки
+						 *
+						 * \~english
+						 * @brief Constructor of the state structure of the sending pacing
+						 *
+						 * \~
+						 */
+						explicit Pacing() noexcept;
+					} pacing_t;
 					/**
 					 * \~russian
 					 * @brief Структура состояния контроля перегрузки (RFC 9002 §7, CUBIC RFC 9438)
@@ -1397,14 +1451,18 @@ namespace awh {
 						uint64_t inflight;
 						// Порог замедленного старта (RFC 9002 §7.3.1)
 						uint64_t threshold;
+						// Состояние пропорционального снижения скорости (RFC 6937)
+						prr_t prr;
 						// Состояние контроллера CUBIC (RFC 9438)
 						cubic_t cubic;
+						// Состояние пейсинга отправки (RFC 9002 §7.7)
+						pacing_t pacing;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Congestion"
+						 * @brief Конструктор структуры состояния контроля перегрузки (RFC 9002 §7, CUBIC RFC 9438)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Congestion"
+						 * @brief Constructor of the structure state of congestion control (RFC 9002 §7, CUBIC RFC 9438)
 						 *
 						 * \~
 						 */
@@ -1434,10 +1492,10 @@ namespace awh {
 						uint64_t variation;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Rtt"
+						 * @brief Конструктор структуры оценки задержки приёма-передачи (RFC 9002 §5)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Rtt"
+						 * @brief Constructor of the structure RTT estimate state (RFC 9002 §5)
 						 *
 						 * \~
 						 */
@@ -1499,10 +1557,10 @@ namespace awh {
 						event::ecn_t received;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Marking"
+						 * @brief Конструктор структуры маркировки перегрузки пути (RFC 9000 §13.4)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Marking"
+						 * @brief Constructor of the structure path congestion marking (RFC 9000 §13.4)
 						 *
 						 * \~
 						 */
@@ -1550,10 +1608,10 @@ namespace awh {
 						uint64_t bidiBlockedAt;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Limits"
+						 * @brief Конструктор структуры лимитов потоков приложения (RFC 9000 §4)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Limits"
+						 * @brief Constructor of the structure of the limits of the streams of the application (RFC 9000 §4)
 						 *
 						 * \~
 						 */
@@ -1593,7 +1651,7 @@ namespace awh {
 								 * @brief Конструктор структуры параметров исходящих данных
 								 *
 								 * \~english
-								 * @brief Outgoing data parameter structure builder
+								 * @brief Constructor of the structure of outgoing data parameters
 								 *
 								 * \~
 								 */
@@ -1622,7 +1680,7 @@ namespace awh {
 								 * @brief Конструктор структуры параметров входящих данных
 								 *
 								 * \~english
-								 * @brief Input data parameter structure builder
+								 * @brief Constructor of the structure of incoming data parameters
 								 *
 								 * \~
 								 */
@@ -1672,10 +1730,10 @@ namespace awh {
 						string payload[handshake_t::LEVELS];
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Buffers"
+						 * @brief Конструктор структуры переиспользуемых буферов сборки и разбора пакетов
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Buffers"
+						 * @brief Constructor of the structure of the reused buffers of the assembly and of the parsing of the packets
 						 *
 						 * \~
 						 */
@@ -1711,10 +1769,10 @@ namespace awh {
 						deque <string> rx;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Datagram"
+						 * @brief Конструктор структуры очередей датаграмм приложения (RFC 9221)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Datagram"
+						 * @brief Constructor of the structure of the queues of the datagrams of the application (RFC 9221)
 						 *
 						 * \~
 						 */
@@ -1746,10 +1804,10 @@ namespace awh {
 						cid_t destination;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Identity"
+						 * @brief Конструктор структуры идентификаторов соединения локального и удалённого эндпоинтов (RFC 9000 §5.1)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Identity"
+						 * @brief Constructor of the structure of the identifiers of the connection of the local and of the remote endpoints (RFC 9000 §5.1)
 						 *
 						 * \~
 						 */
@@ -1783,12 +1841,12 @@ namespace awh {
 						uint64_t received;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Amplify"
+						 * @brief Конструктор структуры контроля анти-амплификации (RFC 9000 §8.1)
 						 *
 						 * @param endpoint роль локального эндпоинта на соединении
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Amplify"
+						 * @brief Constructor of the structure of the control of the anti-amplification (RFC 9000 §8.1)
 						 *
 						 * @param endpoint role of the local endpoint on the connection
 						 *
@@ -1814,10 +1872,10 @@ namespace awh {
 						uint64_t confidentiality;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "AEAD"
+						 * @brief Конструктор структуры состояния и лимитов защиты AEAD (RFC 9001 §6.6)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "AEAD"
+						 * @brief Constructor of the structure of the state and of the limits of the protection AEAD (RFC 9001 §6.6)
 						 *
 						 * \~
 						 */
@@ -1859,12 +1917,12 @@ namespace awh {
 						string address;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Core"
+						 * @brief Конструктор структуры основных скаляров состояния соединения
 						 *
 						 * @param endpoint роль локального эндпоинта на соединении
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Core"
+						 * @brief Constructor of the structure of the main scalars of the state of the connection
 						 *
 						 * @param endpoint role of the local endpoint on the connection
 						 *
@@ -1888,10 +1946,10 @@ namespace awh {
 						uint64_t idle;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Times"
+						 * @brief Конструктор структуры временных меток соединения в миллисекундах
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Times"
+						 * @brief Constructor of the structure of the time stamps of the connection in milliseconds
 						 *
 						 * \~
 						 */
@@ -1917,10 +1975,10 @@ namespace awh {
 						proto::quic::params::params_t remembered;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Transport"
+						 * @brief Конструктор структуры транспортных параметров соединения (RFC 9000 §18)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Transport"
+						 * @brief Constructor of the structure of the transport parameters of the connection (RFC 9000 §18)
 						 *
 						 * \~
 						 */
@@ -2056,10 +2114,10 @@ namespace awh {
 						map <uint64_t, stream_data_t> list;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Streams"
+						 * @brief Конструктор структуры состояния потоков приложения (RFC 9000 §2)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Streams"
+						 * @brief Constructor of the structure of the state of the streams of the application (RFC 9000 §2)
 						 *
 						 * \~
 						 */
@@ -2115,10 +2173,10 @@ namespace awh {
 						string retried;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Token"
+						 * @brief Конструктор структуры токенов проверки адреса (RFC 9000 §8.1)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Token"
+						 * @brief Constructor of the structure of the tokens of the checking of the address (RFC 9000 §8.1)
 						 *
 						 * \~
 						 */
@@ -2154,10 +2212,10 @@ namespace awh {
 						crypto::keys_t nextWrite;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Phase"
+						 * @brief Конструктор структуры состояния фазы ключей уровня приложения (RFC 9001 §6)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Phase"
+						 * @brief Constructor of the structure of the state of the phase of the keys of the level of the application (RFC 9001 §6)
 						 *
 						 * \~
 						 */
@@ -2213,10 +2271,10 @@ namespace awh {
 						uint8_t blackhole;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "PMTU"
+						 * @brief Конструктор структуры состояния поиска размера пути (RFC 8899)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "PMTU"
+						 * @brief Constructor of the structure of the state of the search of the size of the path (RFC 8899)
 						 *
 						 * \~
 						 */
@@ -2256,10 +2314,10 @@ namespace awh {
 						uint8_t resetToken[RESET_TOKEN_SIZE];
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Remote_CID"
+						 * @brief Конструктор структуры идентификатора соединения удалённого эндпоинта (RFC 9000 §5.1.1)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Remote_CID"
+						 * @brief Constructor of the structure of an identifier of the connection of the remote endpoint (RFC 9000 §5.1.1)
 						 *
 						 * \~
 						 */
@@ -2297,10 +2355,10 @@ namespace awh {
 						map <uint64_t, frame::new_connection_id_t> issued;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Routing"
+						 * @brief Конструктор структуры набора идентификаторов соединения (RFC 9000 §5.1.1)
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Routing"
+						 * @brief Constructor of the structure of the collection of the identifiers of the connection (RFC 9000 §5.1.1)
 						 *
 						 * \~
 						 */
@@ -2339,13 +2397,13 @@ namespace awh {
 						handshake_t handshake;
 						/**
 						 * \~russian
-						 * @brief Конструктор структуры "Crypto"
+						 * @brief Конструктор структуры криптографического состояния соединения (RFC 9001)
 						 *
 						 * @param endpoint роль локального эндпоинта на соединении
 						 * @param ctx      идентификатор шаблона контекста безопасности
 						 *
 						 * \~english
-						 * @brief Constructor of the structure "Crypto"
+						 * @brief Constructor of the structure of the cryptographic state of the connection (RFC 9001)
 						 *
 						 * @param endpoint role of the local endpoint on the connection
 						 * @param ctx      identifier of the template of the context of the safety
@@ -3086,6 +3144,41 @@ namespace awh {
 					bool stalled() const noexcept;
 					/**
 					 * \~russian
+					 * @brief Метод проверки наличия данных, ожидающих отправки
+					 *
+					 * @note Учитывает очереди CRYPTO и PING пространств, управления потоками
+					 *       и соединением, ретрансмиссии и данных потоков приложения
+					 *
+					 * @return результат проверки
+					 *
+					 * \~english
+					 * @brief Method of checking for data awaiting sending
+					 *
+					 * @note It accounts the queues of CRYPTO and PING of the spaces, the control
+					 *       of the streams and the connection, the retransmission and the data
+					 *       of the streams of the application
+					 *
+					 * @return result of the checking
+					 *
+					 * \~
+					 */
+					bool pending() const noexcept;
+					/**
+					 * \~russian
+					 * @brief Метод вычисления скорости пейсинга в октетах на миллисекунду (RFC 9002 §7.7)
+					 *
+					 * @return скорость пейсинга в октетах на миллисекунду
+					 *
+					 * \~english
+					 * @brief Method of the calculation of the pacing rate in octets per millisecond (RFC 9002 §7.7)
+					 *
+					 * @return pacing rate in octets per millisecond
+					 *
+					 * \~
+					 */
+					double rate() const noexcept;
+					/**
+					 * \~russian
 					 * @brief Метод удаления завершённых потоков приложения
 					 *
 					 * @note Поток удаляется только когда обе стороны достигли терминального
@@ -3154,16 +3247,18 @@ namespace awh {
 					 * \~russian
 					 * @brief Метод обработки события перегрузки при детекте потерь (RFC 9002 §7.3.2)
 					 *
-					 * @param time время отправки наиболее позднего потерянного пакета
+					 * @param time   время отправки наиболее позднего потерянного пакета
+					 * @param flight размер полёта перед списанием потерянных пакетов в октетах
 					 *
 					 * \~english
 					 * @brief Method of the processing of an event of a congestion at the detection of the losses (RFC 9002 §7.3.2)
 					 *
-					 * @param time time of the sending of the latest lost packet
+					 * @param time   time of the sending of the latest lost packet
+					 * @param flight size of the flight before the deduction of the lost packets in octets
 					 *
 					 * \~
 					 */
-					void congestion(const uint64_t time) noexcept;
+					void congestion(const uint64_t time, const uint64_t flight) noexcept;
 				private:
 					/**
 					 * \~russian
@@ -5068,7 +5163,7 @@ namespace awh {
 				public:
 					/**
 					 * \~russian
-					 * @brief Конструктор класса "Connection"
+					 * @brief Конструктор класса соединения QUIC (RFC 9000 §5)
 					 *
 					 * @note Криптография соединения целиком задаётся шаблоном контекста
 					 *       кодера транспортной безопасности: сертификаты, доверенные
@@ -5080,7 +5175,7 @@ namespace awh {
 					 * @param ctx      идентификатор шаблона контекста безопасности
 					 *
 					 * \~english
-					 * @brief Constructor of the class "Connection"
+					 * @brief Constructor of the class
 					 *
 					 * @note The cryptography of a connection is entirely set by the template of the context
 					 *       of the coder of the transport safety: the certificates, the trusted

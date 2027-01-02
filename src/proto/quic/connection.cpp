@@ -314,6 +314,17 @@ namespace {
 	static constexpr double CUBIC_ALPHA = (3.0 * ((1.0 - CUBIC_BETA) / (1.0 + CUBIC_BETA)));
 
 	/**
+	 * @brief Коэффициент запаса скорости пейсинга (RFC 9002 §7.7)
+	 *
+	 */
+	static constexpr double PACING_GAIN = 1.25;
+	/**
+	 * @brief Предельный кредит пейсинга в октетах, соответствующий всплеску из десяти датаграмм
+	 *
+	 */
+	static constexpr size_t PACING_BURST = (10 * proto::quic::Connection::MAX_DATAGRAM_SIZE);
+
+	/**
 	 * @brief Предельный лимит числа потоков фреймов MAX_STREAMS и STREAMS_BLOCKED
 	 *
 	 * @note Идентификаторы потоков кодируются varint, поэтому лимит сверх 2^60
@@ -411,7 +422,7 @@ namespace {
 			// Данные ключа подписи токенов
 			string data;
 			/**
-			 * @brief Конструктор структуры "Key"
+			 * @brief Конструктор структуры Функция получения общего ключа подписи токенов проверки адреса
 			 *
 			 */
 			explicit Key() noexcept : ready(false), data(32, '\0') {
@@ -578,7 +589,7 @@ void awh::proto::quic::Chunked_FIFO::clear(vector <string> & pool) noexcept {
 	this->_bytes = 0;
 }
 /**
- * @brief Конструктор класса "Chunked_FIFO"
+ * @brief Конструктор класса Сегментированный FIFO-буфер собранных данных потока на переиспользуемых блоках
  *
  */
 awh::proto::quic::Chunked_FIFO::Chunked_FIFO() noexcept : _bytes(0) {}
@@ -654,7 +665,7 @@ awh::proto::quic::Connection::Space::Space() noexcept :
  lossTime(0), largestAcked(0), lastElicited(0) {}
 
 /**
- * @brief Конструктор структуры "Path"
+ * @brief Конструктор структуры состояния пути соединения (RFC 9000 §9)
  *
  */
 awh::proto::quic::Connection::Path::Path() noexcept :
@@ -663,7 +674,7 @@ awh::proto::quic::Connection::Path::Path() noexcept :
  migrations(0), address{""}, previous{""}, probe{0} {}
 
 /**
- * @brief Конструктор структуры "Close"
+ * @brief Конструктор структуры состояния завершения соединения (RFC 9000 §10.2)
  *
  */
 awh::proto::quic::Connection::Close::Close() noexcept :
@@ -672,7 +683,7 @@ awh::proto::quic::Connection::Close::Close() noexcept :
  threshold(1), reason{""} {}
 
 /**
- * @brief Конструктор структуры "Cubic"
+ * @brief Конструктор структуры состояния контроллера перегрузки CUBIC (RFC 9438)
  *
  */
 awh::proto::quic::Connection::Cubic::Cubic() noexcept :
@@ -680,7 +691,21 @@ awh::proto::quic::Connection::Cubic::Cubic() noexcept :
  epoch(0), prior(0), maximum(0) {}
 
 /**
- * @brief Конструктор структуры "Congestion"
+ * @brief Конструктор структуры состояния пропорционального снижения скорости
+ *
+ */
+awh::proto::quic::Connection::Prr::Prr() noexcept :
+ sent(0), flight(0), delivered(0), allowance(0) {}
+
+/**
+ * @brief Конструктор структуры состояния пейсинга отправки
+ *
+ */
+awh::proto::quic::Connection::Pacing::Pacing() noexcept :
+ tokens(PACING_BURST), stamp(0) {}
+
+/**
+ * @brief Конструктор структуры состояния контроля перегрузки (RFC 9002 §7, CUBIC RFC 9438)
  *
  */
 awh::proto::quic::Connection::Congestion::Congestion() noexcept :
@@ -688,7 +713,7 @@ awh::proto::quic::Connection::Congestion::Congestion() noexcept :
  window(INITIAL_WINDOW), recovery(0), inflight(0), threshold(VARINT_MAX) {}
 
 /**
- * @brief Конструктор структуры "Rtt"
+ * @brief Конструктор структуры оценки задержки приёма-передачи (RFC 9002 §5)
  *
  */
 awh::proto::quic::Connection::Rtt::Rtt() noexcept :
@@ -696,14 +721,14 @@ awh::proto::quic::Connection::Rtt::Rtt() noexcept :
  minimum(0), smoothed(0), variation(0) {}
 
 /**
- * @brief Конструктор структуры "Marking"
+ * @brief Конструктор структуры маркировки перегрузки пути (RFC 9000 §13.4)
  *
  */
 awh::proto::quic::Connection::Marking::Marking() noexcept :
  failed(false), enabled(false), received(event::ecn_t::NOT_ECT) {}
 
 /**
- * @brief Конструктор структуры "Limits"
+ * @brief Конструктор структуры лимитов потоков приложения (RFC 9000 §4)
  *
  */
 awh::proto::quic::Connection::Limits::Limits() noexcept :
@@ -728,27 +753,27 @@ awh::proto::quic::Connection::Flow::RX::RX() noexcept :
  queued(false), max(0), data(0), consumed(0) {}
 
 /**
- * @brief Конструктор структуры "Buffers"
+ * @brief Конструктор структуры переиспользуемых буферов сборки и разбора пакетов
  *
  */
 awh::proto::quic::Connection::Buffers::Buffers() noexcept :
  plain{""}, header{""}, datagram{""} {}
 
 /**
- * @brief Конструктор структуры "Datagram"
+ * @brief Конструктор структуры очередей датаграмм приложения (RFC 9221)
  *
  */
 awh::proto::quic::Connection::Datagram::Datagram() noexcept : stateless{""} {}
 
 /**
- * @brief Конструктор структуры "Identity"
+ * @brief Конструктор структуры идентификаторов соединения локального и удалённого эндпоинтов (RFC 9000 §5.1)
  *
  */
 awh::proto::quic::Connection::Identity::Identity() noexcept :
  updated(false), retried(false), relocated(false) {}
 
 /**
- * @brief Конструктор структуры "Amplify"
+ * @brief Конструктор структуры контроля анти-амплификации (RFC 9000 §8.1)
  *
  * @param endpoint роль локального эндпоинта на соединении
  *
@@ -757,7 +782,7 @@ awh::proto::quic::Connection::Amplify::Amplify(const endpoint_t endpoint) noexce
  validated(endpoint == endpoint_t::CLIENT), sent(0), received(0) {}
 
 /**
- * @brief Конструктор структуры "AEAD"
+ * @brief Конструктор структуры состояния и лимитов защиты AEAD (RFC 9001 §6.6)
  *
  */
 awh::proto::quic::Connection::AEAD::AEAD() noexcept :
@@ -765,7 +790,7 @@ awh::proto::quic::Connection::AEAD::AEAD() noexcept :
  confidentiality(AEAD_CONFIDENTIALITY_LIMIT) {}
 
 /**
- * @brief Конструктор структуры "Core"
+ * @brief Конструктор структуры основных скаляров состояния соединения
  *
  * @param endpoint роль локального эндпоинта на соединении
  *
@@ -775,39 +800,39 @@ awh::proto::quic::Connection::Core::Core(const endpoint_t endpoint) noexcept :
  error(error_t::NO_ERROR), endpoint(endpoint), address{""} {}
 
 /**
- * @brief Конструктор структуры "Times"
+ * @brief Конструктор структуры временных меток соединения в миллисекундах
  *
  */
 awh::proto::quic::Connection::Times::Times() noexcept : now(0), idle(0) {}
 
 /**
- * @brief Конструктор структуры "Transport"
+ * @brief Конструктор структуры транспортных параметров соединения (RFC 9000 §18)
  *
  */
 awh::proto::quic::Connection::Transport::Transport() noexcept : resumed(false) {}
 
 /**
- * @brief Конструктор структуры "Streams"
+ * @brief Конструктор структуры состояния потоков приложения (RFC 9000 §2)
  *
  */
 awh::proto::quic::Connection::Streams::Streams() noexcept : cursor(0) {}
 
 /**
- * @brief Конструктор структуры "Token"
+ * @brief Конструктор структуры токенов проверки адреса (RFC 9000 §8.1)
  *
  */
 awh::proto::quic::Connection::Token::Token() noexcept :
  retry(false), queued(false), reset{""}, address{""}, initial{""}, retried{""} {}
 
 /**
- * @brief Конструктор структуры "Phase"
+ * @brief Конструктор структуры состояния фазы ключей уровня приложения (RFC 9001 §6)
  *
  */
 awh::proto::quic::Connection::Phase::Phase() noexcept :
  ready(false), current(false), hasPrevious(false), sent(0), packets(0), discard(0) {}
 
 /**
- * @brief Конструктор структуры "PMTU"
+ * @brief Конструктор структуры состояния поиска размера пути (RFC 8899)
  *
  */
 awh::proto::quic::Connection::PMTU::PMTU() noexcept :
@@ -816,21 +841,21 @@ awh::proto::quic::Connection::PMTU::PMTU() noexcept :
  probe(0), count(0), blackhole(0) {}
 
 /**
- * @brief Конструктор структуры "Remote_CID"
+ * @brief Конструктор структуры идентификатора соединения удалённого эндпоинта (RFC 9000 §5.1.1)
  *
  */
 awh::proto::quic::Connection::Remote_CID::Remote_CID() noexcept :
  used(false), hasToken(false), seq(0), resetToken{0} {}
 
 /**
- * @brief Конструктор структуры "Routing"
+ * @brief Конструктор структуры набора идентификаторов соединения (RFC 9000 §5.1.1)
  *
  */
 awh::proto::quic::Connection::Routing::Routing() noexcept :
  retired(false), sequence(0), issuedSeq(1), retirePrior(0) {}
 
 /**
- * @brief Конструктор структуры "Crypto"
+ * @brief Конструктор структуры криптографического состояния соединения (RFC 9001)
  *
  * @param endpoint роль локального эндпоинта на соединении
  * @param ctx      идентификатор шаблона контекста безопасности
@@ -1725,6 +1750,8 @@ void awh::proto::quic::Connection::detect(const space_t space, const vector <uin
 	if(!item.hasAcked)
 		// Выходим из метода - детект потерь невозможен
 		return;
+	// Размер полёта до списания потерянных пакетов: начало отсчёта PRR (RFC 6937 §3)
+	const uint64_t flight = this->_congestion.inflight;
 	// Вычисляем базовую задержку детекта потерь (RFC 9002 §6.1.2)
 	const uint64_t base = (this->_rtt.sampled ? ::max(this->_rtt.latest, this->_rtt.smoothed) : INITIAL_RTT);
 	// Вычисляем задержку детекта потерь с коэффициентом 9/8
@@ -1898,7 +1925,7 @@ void awh::proto::quic::Connection::detect(const space_t space, const vector <uin
 	// Если детектированы потерянные пакеты
 	if(lost)
 		// Выполняем обработку события перегрузки (RFC 9002 §7.3.2)
-		this->congestion(lostTime);
+		this->congestion(lostTime, flight);
 	/**
 	 * Если потери образуют период устойчивой перегрузки: не менее двух потерянных
 	 * ack-eliciting пакетов, ни один пакет между ними не подтверждён, а длительность
@@ -1926,6 +1953,14 @@ void awh::proto::quic::Connection::detect(const space_t space, const vector <uin
 		this->_congestion.cubic.maximum = 0;
 		// Сбрасываем Reno-дружественную оценку прежней эпохи
 		this->_congestion.cubic.estimate = 0;
+		// Сбрасываем объём отправленных октетов периода восстановления
+		this->_congestion.prr.sent = 0;
+		// Сбрасываем состояние пропорционального снижения скорости
+		this->_congestion.prr.flight = 0;
+		// Сбрасываем объём подтверждённых октетов периода восстановления
+		this->_congestion.prr.delivered = 0;
+		// Сбрасываем остаток бюджета PRR
+		this->_congestion.prr.allowance = 0;
 	}
 	// Уведомляем о потере отправленных PING приложения
 	if(this->_pingCallback != nullptr){
@@ -2384,6 +2419,53 @@ bool awh::proto::quic::Connection::stalled() const noexcept {
 	return (this->allowance() < (CONTROL_OVERHEAD + MIN_PAYLOAD_SIZE + crypto::AEAD_TAG_SIZE));
 }
 /**
+ * @brief Метод проверки наличия данных, ожидающих отправки
+ *
+ * @return результат проверки
+ *
+ */
+bool awh::proto::quic::Connection::pending() const noexcept {
+	/**
+	 * Перебираем пространства номеров пакетов: проверяем очереди CRYPTO и PING
+	 */
+	for(size_t i = 0; i < SPACES; i++){
+		// Получаем состояние пространства номеров пакетов
+		const auto & item = this->_spaces[i];
+		// Если есть данные CRYPTO в отправке или ретрансмиссии либо взведён PING
+		if(!item.tx.buffer.empty() || !item.rtxQueue.empty() || item.pingQueued)
+			// Выводим положительный результат - данные ждут отправки
+			return true;
+	}
+	// Если есть управляющие фреймы соединения или потоков
+	if(this->_token.queued || (this->_core.flags & flags::HANDSHAKE_DONE) ||
+	   this->_path.queued || !this->_path.responses.empty() ||
+	   this->_flow.rx.queued || !this->_pingTokens.empty() ||
+	   this->_limits.bidiQueued || this->_limits.uniQueued ||
+	   this->_limits.bidiBlocked || this->_limits.uniBlocked ||
+	   this->_flow.tx.blocked || !this->_stream.control.empty() ||
+	   !this->_cids.routing.issueQueue.empty() || !this->_cids.routing.retireQueue.empty())
+		// Выводим положительный результат - данные ждут отправки
+		return true;
+	// Если есть данные или ретрансмиссия потоков либо датаграммы приложения
+	if(!this->_stream.retransmit.empty() || !this->_stream.writable.empty() || !this->_dgram.tx.empty())
+		// Выводим положительный результат - данные ждут отправки
+		return true;
+	// Выводим отрицательный результат - данных для отправки нет
+	return false;
+}
+/**
+ * @brief Метод вычисления скорости пейсинга в октетах на миллисекунду (RFC 9002 §7.7)
+ *
+ * @return скорость пейсинга в октетах на миллисекунду
+ *
+ */
+double awh::proto::quic::Connection::rate() const noexcept {
+	// Сглаженная оценка задержки приёма-передачи в миллисекундах: до первого замера берётся начальная, после замера - не ниже гранулярности таймеров
+	const double rtt = (this->_rtt.sampled ? static_cast <double> (::max(this->_rtt.smoothed, GRANULARITY)) : static_cast <double> (INITIAL_RTT));
+	// Выводим скорость пейсинга с запасом PACING_GAIN от окна перегрузки
+	return ((static_cast <double> (this->_congestion.window) * PACING_GAIN) / rtt);
+}
+/**
  * @brief Метод удаления завершённых потоков приложения
  *
  */
@@ -2558,12 +2640,16 @@ void awh::proto::quic::Connection::acked(const sent_t & packet) noexcept {
 	}
 	// Если период восстановления активен
 	if(this->_congestion.inRecovery){
+		// Учитываем подтверждённые октеты в доставке периода восстановления (RFC 6937 §3)
+		this->_congestion.prr.delivered += packet.size;
 		// Если подтверждён пакет, отправленный после начала восстановления
-		if(packet.time > this->_congestion.recovery)
+		if(packet.time > this->_congestion.recovery){
+			// Снимаем остаток бюджета PRR - период восстановления завершён
+			this->_congestion.prr.allowance = 0;
 			// Завершаем период восстановления (RFC 9002 §7.3.2)
 			this->_congestion.inRecovery = false;
 		// Пакеты периода восстановления окно перегрузки не увеличивают
-		else return;
+		} else return;
 	}
 	// Если окно перегрузки меньше порога замедленного старта
 	if(this->_congestion.window < this->_congestion.threshold)
@@ -2640,12 +2726,13 @@ void awh::proto::quic::Connection::acked(const sent_t & packet) noexcept {
 	}
 }
 /**
- * @brief Метод обработки события перегрузки при детекте потерь (RFC 9002 §7.3.2, RFC 9438 §4.6)
+ * @brief Метод обработки события перегрузки при детекте потерь (RFC 9002 §7.3.2, RFC 9438 §4.6, RFC 6937 §3)
  *
- * @param time время отправки наиболее позднего потерянного пакета
+ * @param time   время отправки наиболее позднего потерянного пакета
+ * @param flight размер полёта перед списанием потерянных пакетов в октетах
  *
  */
-void awh::proto::quic::Connection::congestion(const uint64_t time) noexcept {
+void awh::proto::quic::Connection::congestion(const uint64_t time, const uint64_t flight) noexcept {
 	// Если потерянный пакет отправлен в текущем периоде восстановления
 	if(this->_congestion.inRecovery && (time <= this->_congestion.recovery))
 		// Выходим из метода - окно уже уменьшено (RFC 9002 §7.3.2)
@@ -2686,6 +2773,14 @@ void awh::proto::quic::Connection::congestion(const uint64_t time) noexcept {
 	const double epochSegments = (static_cast <double> (reduced) / static_cast <double> (MAX_DATAGRAM_SIZE));
 	// Период K до достижения максимума по кубической функции (RFC 9438 §4.2)
 	this->_congestion.cubic.period = ((maxSegments > epochSegments) ? ::cbrt((maxSegments - epochSegments) / CUBIC_C) : .0);
+	// Сбрасываем накопленный отправленный объём периода восстановления
+	this->_congestion.prr.sent = 0;
+	// Сбрасываем накопленный доставленный объём периода восстановления
+	this->_congestion.prr.delivered = 0;
+	// Разрешаем первую отправку в периоде восстановления, чтобы не оборвать подтверждение
+	this->_congestion.prr.allowance = MAX_DATAGRAM_SIZE;
+	// Размер полёта в начале восстановления RecoverFS для пропорционального снижения (RFC 6937 §3)
+	this->_congestion.prr.flight = ::max((flight > 0 ? flight : window), static_cast <uint64_t> (MAX_DATAGRAM_SIZE));
 }
 /**
  * @brief Метод выдачи дополнительных идентификаторов соединения (RFC 9000 §5.1.1)
@@ -3545,6 +3640,8 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 					bool acked = false;
 					// Количество впервые подтверждённых пакетов с маркировкой поддержки ECN
 					uint64_t marked = 0;
+					// Суммарный объём впервые подтверждённых пакетов текущего фрейма (DeliveredData PRR)
+					uint64_t deliveredData = 0;
 					/**
 					 * Время отправки наиболее позднего подтверждённого пакета до обработки
 					 * текущего фрейма: именно оно ограничивает период устойчивой перегрузки
@@ -3633,6 +3730,8 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 						if(!i->stale){
 							// Запоминаем время отправки наиболее позднего подтверждаемого пакета
 							newestAcked = ::max(newestAcked, i->time);
+							// Накапливаем объём подтверждённых октетов для бюджета PRR
+							deliveredData += i->size;
 							// Запоминаем время отправки подтверждённого пакета для разрыва периода устойчивой перегрузки
 							ackedTimes.push_back(i->time);
 						}
@@ -3666,6 +3765,38 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 					}
 					// Если впервые подтверждены отправленные пакеты
 					if(acked){
+						// Если период восстановления активен - пересчитываем бюджет PRR (RFC 6937 §3)
+						if(this->_congestion.inRecovery){
+							// Состояние пропорционального снижения скорости
+							auto & prr = this->_congestion.prr;
+							// Размер полёта после списания подтверждённых пакетов
+							const uint64_t pipe = this->_congestion.inflight;
+							// Порог сокращения, он же целевое окно периода восстановления
+							const uint64_t threshold = this->_congestion.threshold;
+							// Бюджет отправки, разрешённый накопленным доставленным объёмом
+							uint64_t sndcnt = 0;
+							// Если полёт превышает сокращённое окно (RFC 6937 §3)
+							if(pipe > threshold){
+								// Пропорциональная скорость: доля доставленного от полёта в начале восстановления
+								const uint64_t target = (prr.flight > 0 ? static_cast <uint64_t> (::ceil((static_cast <double> (prr.delivered) * static_cast <double> (threshold)) / static_cast <double> (prr.flight))) : 0);
+								// Разрешаем отправить разницу между целью и уже отправленным
+								if(target > prr.sent)
+									// Учитываем остаток до целевого объёма
+									sndcnt = (target - prr.sent);
+							// Иначе действует ограничитель SSRB: банк доставленного плюс одна датаграмма
+							} else {
+								// Накопленный банк доставленных, но ещё не отправленных октетов
+								const uint64_t banked = ((prr.delivered > prr.sent) ? (prr.delivered - prr.sent) : 0);
+								// Предел отправки с учётом доставленного текущего подтверждения
+								const uint64_t limit = (::max(banked, deliveredData) + MAX_DATAGRAM_SIZE);
+								// Свободное место до сокращённого окна
+								const uint64_t room = ((threshold > pipe) ? (threshold - pipe) : 0);
+								// Ограничиваем отправку свободным местом и банком доставленного
+								sndcnt = ::min(room, limit);
+							}
+							// Устанавливаем остаток разрешённого бюджета PRR
+							prr.allowance = sndcnt;
+						}
 						// Сбрасываем счётчик срабатываний таймера PTO (RFC 9002 §6.2.1)
 						this->_rtt.ptoCount = 0;
 						// Гасим остаточный кредит проб PTO: таймер разрешён, лишний пакет не вправе выйти за окно перегрузки (RFC 9002 §7.5)
@@ -3705,7 +3836,7 @@ awh::proto::quic::status_t awh::proto::quic::Connection::frames(const level_t le
 						 */
 						if(largest && this->validate(space, frame, marked))
 							// Обрабатываем перегрузку пути по сигналу удалённого эндпоинта
-							this->congestion(sentTime);
+							this->congestion(sentTime, this->_congestion.inflight);
 						// Выполняем детект потерянных пакетов пространства с разрывом периода по подтверждениям фрейма
 						this->detect(space, ackedTimes);
 						// Обновляем время отправки наиболее позднего подтверждённого пакета
@@ -6596,7 +6727,7 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 	// Обновляем текущее время последнего вызова
 	this->_times.now = now;
 	// Вычисляем доступный к отправке объём данных (RFC 9000 §8.1)
-	const size_t capacity = this->allowance();
+	size_t capacity = this->allowance();
 	// Если лимит анти-амплификации исчерпан до подтверждения адреса
 	if(capacity == 0)
 		// Выводим отрицательный результат - отправка запрещена
@@ -6893,19 +7024,66 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 		// Флаг наличия ack-eliciting фреймов в нагрузке
 		bool elicit;
 		/**
-		 * @brief Конструктор структуры "Spec"
+		 * @brief Конструктор структуры собранного пакета датаграммы
 		 *
 		 */
 		explicit Spec() noexcept : level(level_t::INITIAL), elicit(false) {}
 	} spec_t;
 	// Список собранных нагрузок пакетов датаграммы
 	spec_t specs[4];
-	// Количество собранных пакетов датаграммы (не более числа уровней шифрования)
-	size_t count = 0;
 	// Оценка занятого размера датаграммы
 	size_t used = 0;
-	// Флаг исчерпанного окна перегрузки (RFC 9002 §7)
-	const bool limited = ((this->_congestion.inflight >= this->_congestion.window) && (this->_congestion.probes == 0));
+	// Количество собранных пакетов датаграммы (не более числа уровней шифрования)
+	size_t count = 0;
+	// Состояние пейсинга отправки (RFC 9002 §7.7)
+	auto & pacing = this->_congestion.pacing;
+	// Если кредит пейсинга ещё не заведён - заводим его на полный всплеск
+	if(pacing.stamp == 0){
+		// Устанавливаем момент начала отсчёта пополнения кредита
+		pacing.stamp = now;
+		// Устанавливаем кредит пейсинга на предельный всплеск
+		pacing.tokens = static_cast <double> (PACING_BURST);
+	// Если с последнего обновления прошло время - пополняем кредит
+	} else if(now > pacing.stamp) {
+		// Пополняем кредит пропорционально прошедшему времени и ограничиваем всплеском
+		pacing.tokens = (pacing.tokens + (static_cast <double> (now - pacing.stamp) * this->rate()));
+		// Ограничиваем кредит пейсинга предельным всплеском
+		if(pacing.tokens > static_cast <double> (PACING_BURST))
+			// Устанавливаем кредит пейсинга на предельный всплеск
+			pacing.tokens = static_cast <double> (PACING_BURST);
+		// Запоминаем момент пополнения кредита
+		pacing.stamp = now;
+	}
+	// Флаг отправки зондирующего пакета сверх окна перегрузки (RFC 9002 §7.5)
+	const bool probe = (this->_congestion.probes > 0);
+	// Флаг исчерпанного бюджета отправки периода восстановления
+	bool prrBlocked = (this->_congestion.inRecovery && (this->_congestion.prr.allowance == 0));
+	/**
+	 * Во время восстановления бюджет PRR ограничивает размер собираемой датаграммы:
+	 * пакеты Initial и ответы проверки пути дополняются до минимального размера,
+	 * поэтому для них бюджетная обрезка не применяется (RFC 6937 §3, RFC 9000 §14.1)
+	 */
+	if(this->_congestion.inRecovery && !probe && (this->_congestion.prr.allowance > 0) && (this->_crypto.handshake.encryption(level_t::INITIAL) == nullptr) && this->_path.responses.empty()){
+		// Минимальный защищённый пакет с управляющим фреймом
+		const uint64_t minimal = (CONTROL_OVERHEAD + MIN_PAYLOAD_SIZE + crypto::AEAD_TAG_SIZE);
+		// Если бюджета PRR не хватает даже на минимальный пакет - отправка данных запрещена
+		if(this->_congestion.prr.allowance < minimal)
+			// Отмечаем исчерпание бюджета PRR
+			prrBlocked = true;
+		// Если бюджет PRR меньше доступного объёма отправки - ограничиваем им датаграмму
+		else if(this->_congestion.prr.allowance < capacity)
+			// Ограничиваем объём собираемой датаграммы бюджетом PRR
+			capacity = static_cast <size_t> (this->_congestion.prr.allowance);
+	}
+	/**
+	 * Флаг запрета отправки данных: окно перегрузки исчерпано, бюджет PRR
+	 * исчерпан либо кредит пейсинга меньше датаграммы (RFC 9002 §7, RFC 6937 §3)
+	 */
+	const bool limited = (
+		((!this->_congestion.inRecovery) && (this->_congestion.inflight >= this->_congestion.window) && !probe) ||
+		(this->_congestion.inRecovery && prrBlocked && !probe) ||
+		((pacing.tokens < static_cast <double> (MAX_DATAGRAM_SIZE)) && !probe)
+	);
 	/**
 	 * Перебираем список уровней шифрования
 	 */
@@ -7072,10 +7250,12 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 	if(assembled == 0)
 		// Выводим отрицательный результат
 		return false;
-	// Флаг наличия пакета Handshake в датаграмме
-	bool handshake = false;
+	// Суммарный размер ack-eliciting пакетов датаграммы в октетах
+	uint64_t sent = 0;
 	// Флаг наличия ack-eliciting пакетов в датаграмме
 	bool elicited = false;
+	// Флаг наличия пакета Handshake в датаграмме
+	bool handshake = false;
 	// Флаг маркировки исходящей датаграммы поддержкой ECN (RFC 9000 §13.4.1)
 	const bool marked = (this->marking() != event::ecn_t::NOT_ECT);
 	/**
@@ -7105,6 +7285,8 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 			continue;
 		// Учитываем отправленный пакет в октетах в полёте (RFC 9002 §B.2)
 		this->_congestion.inflight += spec.meta.size;
+		// Учитываем размер отправленного ack-eliciting пакета в бюджете PRR
+		sent += spec.meta.size;
 		// Добавляем учётную запись в список отправленных пакетов
 		item.sent.push_back(::move(spec.meta));
 		// Устанавливаем время отправки последнего ack-eliciting пакета
@@ -7128,6 +7310,20 @@ bool awh::proto::quic::Connection::write(string & output, const uint64_t now) no
 		this->_times.idle = now;
 		// Устанавливаем флаг выполненного перезапуска отсчёта отправкой
 		this->_core.flags |= flags::IDLE_ELICITED;
+	}
+	// Если отправлены ack-eliciting пакеты и это не зондирующий пакет
+	if(elicited && !probe){
+		// Если период восстановления активен - учитываем отправленное в бюджете PRR
+		if(this->_congestion.inRecovery){
+			// Состояние пропорционального снижения скорости
+			auto & prr = this->_congestion.prr;
+			// Учитываем отправленные октеты периода восстановления (RFC 6937 §3)
+			prr.sent += sent;
+			// Списываем отправленное из остатка разрешённого бюджета
+			prr.allowance = ((prr.allowance > sent) ? (prr.allowance - sent) : 0);
+		}
+		// Списываем отправленные октеты из кредита пейсинга (RFC 9002 §7.7)
+		pacing.tokens -= static_cast <double> (output.size());
 	}
 	if(elicited && (this->_congestion.probes > 0))
 		// Списываем разрешение на зондирующий пакет
@@ -7212,6 +7408,39 @@ uint64_t awh::proto::quic::Connection::timeout() const noexcept {
 	if(this->_crypto.phase.hasPrevious && (this->_crypto.phase.discard > 0) && ((result == 0) || (this->_crypto.phase.discard < result)))
 		// Устанавливаем дедлайн сброса ключей предыдущей фазы
 		result = this->_crypto.phase.discard;
+	/**
+	 * Если данные ждут отправки, а кредит пейсинга исчерпан: ближайшим событием
+	 * является пополнение кредита до размера датаграммы (RFC 9002 §7.7)
+	 */
+	if(this->pending() && (this->_congestion.pacing.stamp > 0) && (this->_congestion.pacing.tokens < static_cast <double> (MAX_DATAGRAM_SIZE))){
+		// Время последнего обновления кредита пейсинга
+		const uint64_t stamp = this->_congestion.pacing.stamp;
+		// Скорость пейсинга в октетах на миллисекунду
+		const double rate = this->rate();
+		// Кредит пейсинга на текущий момент с учётом прошедшего времени
+		double tokens = this->_congestion.pacing.tokens;
+		// Текущее время для расчёта пополнения кредита
+		uint64_t now = this->_times.now;
+		// Если время отстаёт от момента обновления кредита - берём момент обновления
+		if(now < stamp)
+			// Устанавливаем время момента обновления кредита
+			now = stamp;
+		// Если с последнего обновления прошло время - пополняем кредит
+		else if(now > stamp)
+			// Пополняем кредит пропорционально прошедшему времени
+			tokens += (static_cast <double> (now - stamp) * rate);
+		// Если кредита всё ещё недостаточно для датаграммы
+		if(tokens < static_cast <double> (MAX_DATAGRAM_SIZE)){
+			// Время ожидания до пополнения кредита на датаграмму
+			const uint64_t wait = static_cast <uint64_t> (::ceil((static_cast <double> (MAX_DATAGRAM_SIZE) - tokens) / (rate > 1.0e-9 ? rate : 1.0e-9)));
+			// Дедлайн пополнения кредита пейсинга
+			const uint64_t pacing = (now + ::max(wait, static_cast <uint64_t> (1)));
+			// Если дедлайн пейсинга является ближайшим событием
+			if((result == 0) || (pacing < result))
+				// Устанавливаем дедлайн пейсинга
+				result = pacing;
+		}
+	}
 	// Получаем дедлайн таймаута простоя соединения (RFC 9000 §10.1)
 	const uint64_t idle = this->idle();
 	// Если таймаут простоя согласован и является ближайшим событием
@@ -8019,6 +8248,18 @@ void awh::proto::quic::Connection::repath(const bool remote) noexcept {
 	this->_congestion.cubic.maximum = 0;
 	// Сбрасываем Reno-дружественную оценку прежнего пути
 	this->_congestion.cubic.estimate = 0;
+	// Сбрасываем объём отправленных октетов прежнего пути
+	this->_congestion.prr.sent = 0;
+	// Сбрасываем состояние пропорционального снижения скорости прежнего пути
+	this->_congestion.prr.flight = 0;
+	// Сбрасываем объём подтверждённых октетов прежнего пути
+	this->_congestion.prr.delivered = 0;
+	// Сбрасываем остаток бюджета PRR прежнего пути
+	this->_congestion.prr.allowance = 0;
+	// Сбрасываем момент пополнения кредита пейсинга прежнего пути
+	this->_congestion.pacing.stamp = 0;
+	// Сбрасываем кредит пейсинга прежнего пути
+	this->_congestion.pacing.tokens = static_cast <double> (PACING_BURST);
 	/**
 	 * Размер пути характеризует конкретный путь: на новом пути прежний
 	 * подтверждённый размер неприменим, и поиск начинается заново от размера,
@@ -8648,7 +8889,7 @@ const awh::proto::quic::handshake_t & awh::proto::quic::Connection::handshake() 
 	return this->_crypto.handshake;
 }
 /**
- * @brief Конструктор класса "Connection"
+ * @brief Конструктор класса соединения QUIC (RFC 9000 §5)
  *
  * @param endpoint роль локального эндпоинта на соединении
  * @param ctx      идентификатор шаблона контекста безопасности
